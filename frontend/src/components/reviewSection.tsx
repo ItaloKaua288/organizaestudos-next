@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { getTodayBR } from "@/lib/date";
+import { DUE_BUCKETS, bucketOf, getReviewDueDays, type DueBucket, type ReviewIndex } from "@/lib/review-buckets";
 import { placeReviewDays, type ReviewLoad } from "@/lib/review-limit";
 import { Topic, TopicStatus } from "@/types/topic";
-import { CalendarRange, CheckCircle2, ChevronRight, Clock, Loader2 } from "lucide-react";
+import { CalendarRange, CheckCircle2, ChevronDown, ChevronRight, Clock, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState, useTransition } from "react";
 import toast from "react-hot-toast";
@@ -27,6 +28,14 @@ interface ReviewSectionProps {
     reviewLimit?: number | null;
     /** Revisões pendentes por dia (AAAA-MM-DD), usado para mostrar o dia real da próxima revisão. */
     reviewLoad?: ReviewLoad;
+    /** Separa a lista em Atrasadas, Hoje, Amanhã, Próximos 7 dias e Mais adiante. */
+    groupByDue?: boolean;
+    /** Permite recolher a seção clicando no título. */
+    collapsible?: boolean;
+    /** Começa recolhida (precisa de `collapsible`). */
+    defaultCollapsed?: boolean;
+    /** Mostra só os primeiros N itens, com botão para ver o resto. */
+    pageSize?: number;
 }
 
 interface ReviewItemProps {
@@ -376,32 +385,122 @@ function OrganizeMonthButton() {
     );
 }
 
-export function ReviewSection({ title, icon, reviewIndex, topics, reviewLimit = null, reviewLoad = {} }: ReviewSectionProps) {
+const BUCKET_TONE: Record<DueBucket, string> = {
+    overdue: "text-red-600 dark:text-red-400",
+    today: "text-primary",
+    tomorrow: "text-foreground",
+    week: "text-muted-foreground",
+    later: "text-muted-foreground",
+};
+
+export function ReviewSection({
+    title,
+    icon,
+    reviewIndex,
+    topics,
+    reviewLimit = null,
+    reviewLoad = {},
+    groupByDue = false,
+    collapsible = false,
+    defaultCollapsed = false,
+    pageSize,
+}: ReviewSectionProps) {
     const hasTopics = topics && topics.length > 0;
+    const [collapsed, setCollapsed] = useState(collapsible && defaultCollapsed);
+    const [visible, setVisible] = useState(pageSize ?? Number.POSITIVE_INFINITY);
+
+    // Dias até cada revisão (só nas seções de revisão; a de concluídos não tem data).
+    const entries = (topics ?? []).map((item) => ({
+        item,
+        bucket: reviewIndex ? bucketOf(getReviewDueDays(item, reviewIndex as ReviewIndex)) : null,
+    }));
+    const overdue = entries.filter((entry) => entry.bucket === "overdue").length;
+    const today = entries.filter((entry) => entry.bucket === "today").length;
+
+    const shown = entries.slice(0, visible);
+    const hidden = entries.length - shown.length;
+
+    const renderItem = (item: Topic, index: number) => (
+        <div key={item.id || index} className="py-1 first:pt-0 last:pb-0">
+            <ReviewItem item={item} reviewIndex={reviewIndex} reviewLimit={reviewLimit} reviewLoad={reviewLoad} />
+        </div>
+    );
+
+    const headerContent = (
+        <>
+            <span className="text-muted-foreground">{icon}</span>
+            <h2 className="text-lg font-semibold">{title}</h2>
+            {collapsible && (
+                <ChevronDown
+                    aria-hidden="true"
+                    className={cn("h-4 w-4 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none", !collapsed && "rotate-180")}
+                />
+            )}
+        </>
+    );
 
     return (
         <section className="glass rounded-2xl p-4 sm:p-5">
-            <div className="mb-2 flex items-center gap-2.5">
-                <span className="text-muted-foreground">{icon}</span>
-                <h2 className="text-lg font-semibold">{title}</h2>
+            <div className={cn("flex items-center gap-2.5", !collapsed && "mb-2")}>
+                {collapsible ? (
+                    <button
+                        type="button"
+                        onClick={() => setCollapsed((value) => !value)}
+                        aria-expanded={!collapsed}
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+                    >
+                        {headerContent}
+                    </button>
+                ) : (
+                    <div className="flex items-center gap-2.5">{headerContent}</div>
+                )}
                 <div className="ml-auto flex items-center gap-2">
                     {reviewIndex === 3 && hasTopics && <OrganizeMonthButton />}
+                    {overdue > 0 && <Badge className="bg-red-500/15 text-red-700 dark:text-red-300">{overdue} {overdue === 1 ? "atrasada" : "atrasadas"}</Badge>}
+                    {today > 0 && <Badge variant="default">{today} hoje</Badge>}
                     <Badge variant="secondary">{topics?.length || 0}</Badge>
                 </div>
             </div>
 
-            {!hasTopics ? (
+            {collapsed ? null : !hasTopics ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                     Nenhuma revisão neste período. Quando houver, ela aparece aqui.
                 </p>
             ) : (
-                <div className="flex w-full flex-col ">
-                    {topics.map((item, index) => (
-                        <div key={item.id || index} className="py-1 first:pt-0 last:pb-0">
-                            <ReviewItem item={item} reviewIndex={reviewIndex} reviewLimit={reviewLimit} reviewLoad={reviewLoad} />
+                <>
+                    {groupByDue && reviewIndex ? (
+                        <div className="flex w-full flex-col gap-3">
+                            {DUE_BUCKETS.map((bucket) => {
+                                const group = shown.filter((entry) => entry.bucket === bucket.key);
+                                if (group.length === 0) return null;
+                                const total = entries.filter((entry) => entry.bucket === bucket.key).length;
+                                return (
+                                    <div key={bucket.key}>
+                                        <h3 className={cn("mb-1 flex items-center gap-2 px-3 text-xs font-semibold uppercase tracking-wide", BUCKET_TONE[bucket.key])}>
+                                            {bucket.label}
+                                            <span className="rounded-full bg-foreground/8 px-1.5 py-0.5 text-[10px] font-medium normal-case tracking-normal text-muted-foreground">{total}</span>
+                                            <span aria-hidden className="h-px flex-1 bg-border" />
+                                        </h3>
+                                        <div className="flex w-full flex-col">{group.map((entry, index) => renderItem(entry.item, index))}</div>
+                                    </div>
+                                );
+                            })}
                         </div>
-                    ))}
-                </div>
+                    ) : (
+                        <div className="flex w-full flex-col ">{shown.map((entry, index) => renderItem(entry.item, index))}</div>
+                    )}
+
+                    {hidden > 0 && (
+                        <div className="mt-3 flex justify-center gap-2">
+                            <Button type="button" variant="outline" size="sm" onClick={() => setVisible((value) => value + (pageSize ?? 10))}>
+                                Mostrar mais {Math.min(hidden, pageSize ?? 10)}
+                            </Button>
+                            <Button type="button" variant="ghost" size="sm" onClick={() => setVisible(Number.POSITIVE_INFINITY)}>
+                                Ver todas ({hidden} restantes)
+                            </Button>
+                        </div>
+                    )}
+                </>
             )}
         </section>
     );
