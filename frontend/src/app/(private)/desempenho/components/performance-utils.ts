@@ -40,7 +40,7 @@ export const weakestFirst = <T extends { total: number; percent: number }>(a: T,
 export const WEAK_MIN_QUESTIONS = 5;
 export const WEAK_LIMIT = 8;
 
-const TIMEZONE = "America/Sao_Paulo";
+export const TIMEZONE = "America/Sao_Paulo";
 
 export const formatDay = (value: string) =>
     new Date(value).toLocaleDateString("pt-BR", { timeZone: TIMEZONE, day: "2-digit", month: "2-digit" });

@@ -29,7 +29,6 @@ import {
     SUBJECT_SORTS,
     WEAK_LIMIT,
     WEAK_MIN_QUESTIONS,
-    formatDateTime,
     formatPercent,
     percentOf,
     estimateExamScore,
@@ -50,6 +49,7 @@ import { useLocalSetting } from "./local-setting";
 import { useExamSize } from "./exam-size";
 import { ScoreRing } from "./score-ring";
 import { TargetProvider, useTargetStorage } from "./target";
+import { HitsMiniBar, Sparkline, TrendChip, ZoomBar, axisMinFor, buildSubjectInsights, formatTime, groupRecentByDay } from "./subject-visuals";
 import { StudyHeatmap } from "./study-heatmap";
 import { TrendChart } from "./trend-chart";
 
@@ -127,6 +127,13 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
         // O painel do resumo estava oculto: espera ele aparecer antes de rolar até o gráfico.
         requestAnimationFrame(() => document.getElementById("evolucao")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     };
+
+    // Escala das barras por matéria (perto dos dados) e mini-série/tendência de cada matéria.
+    const axisMin = axisMinFor(stats.subjects.filter((subject) => subject.total > 0).map((subject) => subject.percent), target);
+    const insights = buildSubjectInsights(stats.today, stats.subjectDaily);
+    const recentGroups = groupRecentByDay(stats.today, stats.recent);
+    const recentTotal = stats.recent.reduce((sum, log) => sum + log.total, 0);
+    const recentCorrect = stats.recent.reduce((sum, log) => sum + log.correct, 0);
 
     const allExpanded = subjects.length > 0 && subjects.every((subject) => searching || expanded[subject.id]);
     const toggleAll = () => setExpanded(Object.fromEntries(stats.subjects.map((subject) => [subject.id, !allExpanded])));
@@ -568,12 +575,23 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                             <p className="py-6 text-center text-sm text-muted-foreground">Nada encontrado para &quot;{query.trim()}&quot;.</p>
                         )}
 
+                        {subjects.some((subject) => subject.total > 0) && (
+                            <p className="mb-2 flex flex-wrap items-center gap-x-3 px-3 text-[11px] text-muted-foreground">
+                                <span>Escala das barras: {axisMin}% a 100%</span>
+                                <span className="flex items-center gap-1"><span aria-hidden className="h-3 w-0.5 bg-foreground/80" /> meta ({target}%)</span>
+                                <span>Linha: evolução semanal · Seta: 14 dias contra os 14 anteriores</span>
+                            </p>
+                        )}
+
                         <div className="divide-y divide-border">
                             {subjects.map((subject) => {
                                 const level = getLevel(subject.percent, target);
                                 const subjectHasData = subject.total > 0;
                                 const isOpen = searching || !!expanded[subject.id];
                                 const topics = [...subject.topics].sort(sortComparator(sort));
+                                const insight = insights.get(subject.id);
+                                const share = stats.overall.total > 0 ? Math.round((subject.total / stats.overall.total) * 100) : 0;
+                                const gap = Math.round((subject.percent - target) * 10) / 10;
 
                                 return (
                                     <div key={subject.id} className="py-1 first:pt-0 last:pb-0">
@@ -588,6 +606,7 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                                                 <span className="min-w-0 flex-1 truncate font-medium">{subject.title}</span>
                                                 {subjectHasData ? (
                                                     <>
+                                                        <TrendChip trend={insight?.trend ?? null} />
                                                         <Badge variant="outline" className="shrink-0">{level.label}</Badge>
                                                         <span className={cn("w-14 shrink-0 text-right font-heading text-base font-semibold tabular-nums", level.text)}>
                                                             {formatPercent(subject.percent)}
@@ -600,9 +619,15 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                                             </span>
                                             {subjectHasData && (
                                                 <>
-                                                    <PercentBar percent={subject.percent} className={level.bar} label={`Acerto em ${subject.title}`} />
-                                                    <span className="text-xs text-muted-foreground">
-                                                        {subject.correct} acertos de {subject.total} questões
+                                                    <span className="flex items-center gap-3">
+                                                        <ZoomBar percent={subject.percent} color={subject.color} axisMin={axisMin} target={target} label={`Acerto em ${subject.title}`} />
+                                                        {insight && <Sparkline values={insight.weekly} color={subject.color} />}
+                                                    </span>
+                                                    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                                                        <span>{subject.correct} acertos de {subject.total} questões ({share}% do seu total)</span>
+                                                        <span className={cn(gap >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400")}>
+                                                            {gap >= 0 ? `${String(gap).replace(".", ",")}% acima da meta` : `${String(Math.abs(gap)).replace(".", ",")}% abaixo da meta`}
+                                                        </span>
                                                     </span>
                                                 </>
                                             )}
@@ -673,7 +698,11 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                         <CardTitle className="flex items-center gap-2">
                             <History className="h-4 w-4 text-muted-foreground" /> Registros recentes
                         </CardTitle>
-                        <CardDescription>Remover um registro recalcula o %. Dá para desfazer.</CardDescription>
+                        <CardDescription>
+                            {stats.recent.length > 0
+                                ? `${recentTotal} questões, ${formatPercent(recentTotal > 0 ? Math.round((recentCorrect / recentTotal) * 1000) / 10 : 0)} de acerto. Remover um registro recalcula o %.`
+                                : "Remover um registro recalcula o %. Dá para desfazer."}
+                        </CardDescription>
                     </CardHeader>
                     <CardContent className="max-h-200 overflow-auto">
                         {stats.recent.length === 0 ? (
@@ -681,26 +710,42 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                                 Nenhuma questão registrada ainda. Use o botão Registrar questões para começar.
                             </p>
                         ) : (
-                            <ul className="divide-y divide-border">
-                                {stats.recent.map((log) => (
-                                    <li key={log.id} className="flex items-center gap-2 py-2 first:pt-0 last:pb-0">
-                                        <span className="mt-0.5 self-start"><Dot color={log.subjectColor} /></span>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium">{log.topicTitle}</p>
-                                            <p className="truncate text-xs text-muted-foreground">
-                                                {log.subjectTitle}, {formatDateTime(log.answeredAt)}
-                                            </p>
-                                        </div>
-                                        <div className="shrink-0 text-right">
-                                            <p className={cn("text-sm font-semibold tabular-nums", getLevel(log.percent, target).text)}>{formatPercent(log.percent)}</p>
-                                            <p className="text-xs tabular-nums text-muted-foreground">{log.correct}/{log.total}</p>
-                                        </div>
-                                        <Button type="button" variant="ghost" size="icon-sm" onClick={() => handleDelete(log)} disabled={isBusy} aria-label={`Remover registro de ${log.topicTitle}`}>
-                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                        </Button>
-                                    </li>
-                                ))}
-                            </ul>
+                            <div className="space-y-4">
+                                {recentGroups.map((group) => {
+                                    const groupPercent = group.total > 0 ? Math.round((group.correct / group.total) * 1000) / 10 : 0;
+                                    return (
+                                        <section key={group.day} aria-label={group.label}>
+                                            <header className="mb-1 flex items-center justify-between gap-2 text-xs">
+                                                <h3 className="font-semibold capitalize">{group.label}</h3>
+                                                <span className="text-muted-foreground">
+                                                    {group.total} questões · <span className={cn("font-semibold tabular-nums", getLevel(groupPercent, target).text)}>{formatPercent(groupPercent)}</span>
+                                                </span>
+                                            </header>
+                                            <ul className="divide-y divide-border rounded-xl border border-border bg-foreground/3">
+                                                {group.logs.map((log) => (
+                                                    <li key={log.id} className="flex items-center gap-2 px-3 py-2">
+                                                        <span className="mt-0.5 self-start"><Dot color={log.subjectColor} /></span>
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="truncate text-sm font-medium">{log.topicTitle}</p>
+                                                            <p className="truncate text-xs text-muted-foreground">{log.subjectTitle} · {formatTime(log.answeredAt)}</p>
+                                                        </div>
+                                                        <div className="flex shrink-0 flex-col items-end gap-1">
+                                                            <p className="text-sm tabular-nums">
+                                                                <span className={cn("font-semibold", getLevel(log.percent, target).text)}>{formatPercent(log.percent)}</span>
+                                                                <span className="ml-1.5 text-xs text-muted-foreground">{log.correct}/{log.total}</span>
+                                                            </p>
+                                                            <HitsMiniBar correct={log.correct} total={log.total} />
+                                                        </div>
+                                                        <Button type="button" variant="ghost" size="icon-sm" onClick={() => handleDelete(log)} disabled={isBusy} aria-label={`Remover registro de ${log.topicTitle}`}>
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                        </Button>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </section>
+                                    );
+                                })}
+                            </div>
                         )}
                     </CardContent>
                 </Card>
