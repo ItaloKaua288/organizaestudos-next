@@ -44,6 +44,9 @@ import {
     weakBelowOf,
     type SubjectSort,
 } from "./performance-utils";
+import { ExamExtras } from "./exam-extras";
+import { ProgressToExam, ScoreRuler } from "./exam-visuals";
+import { useLocalSetting } from "./local-setting";
 import { useExamSize } from "./exam-size";
 import { ScoreRing } from "./score-ring";
 import { TargetProvider, useTargetStorage } from "./target";
@@ -80,6 +83,9 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
     const [tab, setTab] = useState<"resumo" | "materias" | "prova">("resumo");
     const [chartSubjectId, setChartSubjectId] = useState("");
     const [examSize, setExamSize] = useExamSize();
+    const [cutoffRaw] = useLocalSetting("desempenho-cutoff");
+    const cutoffValue = Number(cutoffRaw);
+    const cutoff = cutoffRaw !== "" && Number.isInteger(cutoffValue) && cutoffValue >= 0 && cutoffValue <= examSize ? cutoffValue : null;
     const [target, setTarget] = useTargetStorage();
     const weakBelow = weakBelowOf(target);
     const [attentionTab, setAttentionTab] = useState<"weak" | "stale">("weak");
@@ -701,7 +707,7 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
             </div>
 
             {/* Prova */}
-            <div role="tabpanel" id="panel-prova" aria-labelledby="tab-prova" className={cn("space-y-4", tab !== "prova" && "hidden")}>
+            <div role="tabpanel" id="panel-prova" aria-labelledby="tab-prova" className={cn("grid grid-cols-1 gap-4 lg:grid-cols-3", tab !== "prova" && "hidden")}>
                     {/* Projeção para a prova */}
                     {hasData && (
                         <Card className="lg:col-span-3">
@@ -754,6 +760,16 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                                                 </div>
                                             </dl>
                                         ) : null}
+                                        {scoreEstimate && (
+                                            <ScoreRuler
+                                                examSize={examSize}
+                                                low={scoreEstimate.low}
+                                                high={scoreEstimate.high}
+                                                expected={scoreEstimate.expected}
+                                                recent={recentEstimate?.expected ?? null}
+                                                cutoff={cutoff}
+                                            />
+                                        )}
                                     </div>
 
                                     {/* Ritmo até a prova */}
@@ -791,6 +807,9 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                                                 </div>
                                             </dl>
                                         )}
+                                        {projection.status === "ok" && (
+                                            <ProgressToExam done={stats.overall.total} projected={projection.projectedTotal} daysLeft={projection.daysLeft} />
+                                        )}
                                     </div>
                                 </div>
                                 <p className="text-xs text-muted-foreground">
@@ -799,8 +818,10 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                             </CardContent>
                         </Card>
                     )}
+                {hasData && <ExamExtras stats={stats} examSize={examSize} target={target} projection={projection} />}
+
                 {!hasData && (
-                    <Card>
+                    <Card className="lg:col-span-3">
                         <CardContent>
                             <p className="py-6 text-center text-sm text-muted-foreground">
                                 Registre questões para ver a estimativa de acertos e o ritmo até a prova.

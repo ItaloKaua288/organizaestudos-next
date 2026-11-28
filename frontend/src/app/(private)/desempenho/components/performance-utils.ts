@@ -252,3 +252,33 @@ export function recentAccuracy(today: string, daily: DailyLike[], days: number =
     }
     return { total, correct };
 }
+
+/** Divide `total` em `parts` partes inteiras o mais iguais possível (as primeiras recebem o resto). */
+export function evenSplit(total: number, parts: number): number[] {
+    if (parts <= 0) return [];
+    const base = Math.floor(total / parts);
+    const remainder = total - base * parts;
+    return Array.from({ length: parts }, (_, index) => base + (index < remainder ? 1 : 0));
+}
+
+// Função de erro (aproximação de Abramowitz e Stegun) para a distribuição normal.
+function erf(x: number) {
+    const sign = x < 0 ? -1 : 1;
+    const t = 1 / (1 + 0.3275911 * Math.abs(x));
+    const poly = ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
+    return sign * (1 - poly * Math.exp(-x * x));
+}
+
+/**
+ * Chance aproximada de fazer pelo menos `cutoff` acertos numa prova de `examQuestions` questões, se a chance de
+ * acertar cada questão for `p` (0 a 1). Usa a aproximação normal da binomial com correção de continuidade.
+ */
+export function chanceToReach(cutoff: number, examQuestions: number, p: number): number {
+    if (cutoff <= 0) return 1;
+    if (cutoff > examQuestions) return 0;
+    const mean = examQuestions * p;
+    const sd = Math.sqrt(examQuestions * p * (1 - p));
+    if (sd === 0) return mean >= cutoff ? 1 : 0;
+    const z = (cutoff - 0.5 - mean) / sd;
+    return Math.min(1, Math.max(0, 0.5 * (1 - erf(z / Math.SQRT2))));
+}
