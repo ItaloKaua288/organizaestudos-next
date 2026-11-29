@@ -3,7 +3,7 @@ import { getDetailSubjectAction } from "@/actions/subjects.actions";
 import { SearchNotes } from "@/app/(private)/notas/[id]/components/search-notes";
 import { CreateNoteDialog } from "@/components/Create-note-dialog";
 import { NoteCard } from "@/components/note-card";
-import ProgressLabelDemo from "@/components/progress-label";
+import { getQuestionStatsAction } from "@/actions/questions.actions";
 import { ReviewSection } from "@/components/reviewSection";
 import { SubjectActiveToggle } from "@/components/subject-active-toggle";
 import { buttonVariants } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { CalendarClock, CheckCircle2, Clock, CornerDownLeft } from "lucide-react
 import Link from "next/link";
 import { SubjectCardActions } from "../components/subject-card-actions";
 import { CreateTopicForm } from "./components/create-topic-form";
+import { SubjectOverview } from "./components/subject-overview";
 import { TopicList } from "./components/topic-list";
 import type { Metadata } from "next";
 
@@ -91,8 +92,8 @@ export default async function DetailMateriaPage({
     // Assuntos com subassuntos são só organizadores: não contam no progresso nem nas revisões.
     const countableTopics = withoutContainers(subject.topics ?? []);
     const totalTopics = countableTopics.length;
-    const completedTopics = countableTopics.filter(t => t.status === 'CONCLUIDO').length;
-    const progressPercentage = totalTopics === 0 ? 0 : Math.round((completedTopics / totalTopics) * 100);
+    // Desempenho em questões desta matéria (se a API falhar, o resumo só mostra "Sem questões").
+    const questionStats = (await getQuestionStatsAction().catch(() => null))?.subjects.find((item) => item.id === subject.id) ?? null;
     const sortedTopics = subject.topics ? [...subject.topics].sort((a, b) => a.order - b.order) : [];
 
     const allReviews: { topicTitle: string; reviewType: string; date: string; concluded: boolean; status: boolean }[] = [];
@@ -224,11 +225,7 @@ export default async function DetailMateriaPage({
                 }
             />
             <section className="flex flex-col gap-6">
-                <Card size="sm">
-                    <CardContent>
-                        <ProgressLabelDemo label="Progresso de conclusão" value={Number(progressPercentage.toFixed(2))} description="dos assuntos concluídos" />
-                    </CardContent>
-                </Card>
+                <SubjectOverview topics={countableTopics} timelines={subject.timelines} stats={questionStats} reviewsHref="?tab=revisoes" />
 
                 <nav aria-label="Seções da matéria" className="glass flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl p-1">
                     <Link href="?tab=assuntos" aria-current={tab === 'assuntos' ? "page" : undefined} className={tab === 'assuntos' ? activeTabStyle : inactiveTabStyle}>
