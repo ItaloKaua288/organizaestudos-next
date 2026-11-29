@@ -145,7 +145,7 @@ export const getQuestionStats = async (req, res) => {
         // "Hoje" no fuso de São Paulo (AAAA-MM-DD). O front usa este valor como âncora dos filtros.
         const today = new Date().toLocaleDateString("en-CA", { timeZone: TIMEZONE });
 
-        const [topics, byTopic, recent, byWeek, byDay, byHour, bySubjectDay, bySubjectHour] = await Promise.all([
+        const [topics, byTopic, recent, byWeek, byDay, byHour, bySubjectDay, bySubjectHour, byTopicDay] = await Promise.all([
             Topic.find({ subject_id: { $in: subjectIds } }).select("title subject_id order parent_id").sort({ order: 1 }).lean(),
             QuestionLog.aggregate([
                 { $match: { user_id: new mongoose.Types.ObjectId(req.userId), subject_id: { $in: subjectIds } } },
@@ -240,7 +240,29 @@ export const getQuestionStats = async (req, res) => {
                 { $group: { _id: { subject: "$subject_id", hour: "$hour" }, total: { $sum: "$total" }, correct: { $sum: "$correct" } } },
                 { $sort: { "_id.hour": 1 } },
             ]),
+            // Evolução diária por assunto (gráfico de evolução de cada assunto).
+            QuestionLog.aggregate([
+                { $match: { user_id: userObjectId, subject_id: { $in: subjectIds }, topic_id: { $ne: null }, answeredAt: { $gte: dailySince } } },
+                {
+                    $group: {
+                        _id: {
+                            topic: "$topic_id",
+                            date: { $dateToString: { format: "%Y-%m-%d", date: "$answeredAt", timezone: TIMEZONE } },
+                        },
+                        total: { $sum: "$total" },
+                        correct: { $sum: "$correct" },
+                    },
+                },
+                { $sort: { "_id.date": 1 } },
+            ]),
         ]);
+
+        const topicDaily = byTopicDay.map((row) => ({
+            topicId: String(row._id.topic),
+            date: row._id.date,
+            total: row.total,
+            correct: row.correct,
+        }));
 
         const subjectDaily = bySubjectDay.map((row) => ({
             subjectId: String(row._id.subject),
@@ -342,6 +364,7 @@ export const getQuestionStats = async (req, res) => {
             daily,
             hourly,
             subjectDaily,
+            topicDaily,
             subjectHourly,
             recent: recent.map((log) => ({
                 id: String(log._id),

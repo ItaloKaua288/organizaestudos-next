@@ -80,6 +80,13 @@ export interface QuestionSubjectHourlyPoint {
     correct: number;
 }
 
+export interface QuestionTopicDailyPoint {
+    topicId: string;
+    date: string;
+    total: number;
+    correct: number;
+}
+
 export interface QuestionStats {
     overall: { total: number; correct: number; wrong: number; percent: number };
     subjects: QuestionSubjectStat[];
@@ -95,6 +102,8 @@ export interface QuestionStats {
     subjectDaily: QuestionSubjectDailyPoint[];
     /** Hoje, hora a hora, por matéria. */
     subjectHourly: QuestionSubjectHourlyPoint[];
+    /** Evolução diária por assunto. */
+    topicDaily: QuestionTopicDailyPoint[];
     recent: QuestionRecentLog[];
 }
 

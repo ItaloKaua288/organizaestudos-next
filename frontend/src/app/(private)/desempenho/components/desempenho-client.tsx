@@ -51,6 +51,7 @@ import { ScoreRing } from "./score-ring";
 import { TargetProvider, useTargetStorage } from "./target";
 import { HitsMiniBar, Sparkline, TrendChip, ZoomBar, axisMinFor, buildSubjectInsights, formatTime, groupRecentByDay } from "./subject-visuals";
 import { StudyHeatmap } from "./study-heatmap";
+import { TopicTrendChart, TopicVerdictChip, analyzeTopic } from "./topic-trend";
 import { TrendChart } from "./trend-chart";
 
 type DesempenhoClientProps = {
@@ -82,6 +83,7 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
     const [query, setQuery] = useState("");
     const [tab, setTab] = useState<"resumo" | "materias" | "prova">("resumo");
     const [chartSubjectId, setChartSubjectId] = useState("");
+    const [openTopicCharts, setOpenTopicCharts] = useState<Record<string, boolean>>({});
     const [examSize, setExamSize] = useExamSize();
     const [cutoffRaw] = useLocalSetting("desempenho-cutoff");
     const cutoffValue = Number(cutoffRaw);
@@ -648,6 +650,8 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                                                 {topics.map((topic) => {
                                                     const topicLevel = getLevel(topic.percent, target);
                                                     const topicHasData = topic.total > 0;
+                                                    const evolution = analyzeTopic(stats.topicDaily.filter((point) => point.topicId === topic.id));
+                                                    const chartOpen = !!openTopicCharts[topic.id];
                                                     return (
                                                         <li key={topic.id} className="space-y-1.5 border-l-2 pl-3" style={{ borderColor: subject.color }}>
                                                             <div className="flex items-center gap-2 text-sm">
@@ -673,11 +677,31 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                                                             {topicHasData && (
                                                                 <>
                                                                     <PercentBar percent={topic.percent} className={topicLevel.bar} label={`Acerto em ${topic.title}`} />
-                                                                    {topic.lastAnsweredAt && (
+                                                                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                                                         <p className="text-xs text-muted-foreground">
-                                                                            Última vez {formatRelativeTime(topic.lastAnsweredAt)} · {topic.sessions} {topic.sessions === 1 ? "registro" : "registros"}
+                                                                            {topic.lastAnsweredAt && <>Última vez {formatRelativeTime(topic.lastAnsweredAt)} · </>}
+                                                                            {topic.sessions} {topic.sessions === 1 ? "registro" : "registros"}
                                                                         </p>
-                                                                    )}
+                                                                        <div className="flex items-center gap-1">
+                                                                            <TopicVerdictChip evolution={evolution} />
+                                                                            {evolution.points.length > 0 && (
+                                                                                <Button
+                                                                                    type="button"
+                                                                                    variant="ghost"
+                                                                                    size="sm"
+                                                                                    className={cn("h-6 gap-1 px-1.5 text-xs", chartOpen && "bg-foreground/10")}
+                                                                                    aria-expanded={chartOpen}
+                                                                                    aria-label={chartOpen ? `Ocultar evolução de ${topic.title}` : `Ver evolução de ${topic.title}`}
+                                                                                    title={chartOpen ? "Ocultar evolução" : "Ver evolução"}
+                                                                                    onClick={() => setOpenTopicCharts((prev) => ({ ...prev, [topic.id]: !prev[topic.id] }))}
+                                                                                >
+                                                                                    <TrendingUp className="h-3.5 w-3.5" />
+                                                                                    <span className="hidden sm:inline">{chartOpen ? "Ocultar evolução" : "Ver evolução"}</span>
+                                                                                </Button>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                    {chartOpen && <TopicTrendChart evolution={evolution} />}
                                                                 </>
                                                             )}
                                                         </li>

@@ -30,6 +30,7 @@ export async function getQuestionStatsAction(): Promise<QuestionStats> {
             hourly: data.hourly ?? [],
             subjectDaily: data.subjectDaily ?? [],
             subjectHourly: data.subjectHourly ?? [],
+            topicDaily: data.topicDaily ?? [],
             recent: data.recent,
         };
     } catch (error) {
