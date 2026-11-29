@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Download, Ellipsis, FileText, Folder, FolderOpen, GripVertical, Link as LinkLucide, Paperclip, PencilLine, Plus, Trash2 } from "lucide-react";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 
 import { createTopicAction, deleteTopicAction, openTopicAttachmentAction, sendattachmentPDFAction, updateTopicAction } from "@/actions/topics.actions";
@@ -142,6 +142,8 @@ type TopicRowProps = {
     isCollapsed?: boolean;
     /** Sem isto a pasta não mostra a seta de recolher. */
     onToggleCollapse?: () => void;
+    /** Conteúdo opcional exibido à direita do título (ex.: desempenho em questões). */
+    insight?: ReactNode;
 } & Omit<SubjectBoxProps, "subject">;
 
 export function TopicRow({
@@ -158,6 +160,7 @@ export function TopicRow({
     childCount = 0,
     isCollapsed = false,
     onToggleCollapse,
+    insight,
 }: TopicRowProps) {
     // A linha é, ao mesmo tempo, o item arrastado e o alvo onde outro item pode ser solto.
     // Só a alça (o ícone de seis pontos) inicia o arrasto, então botões e links da linha seguem normais.
@@ -554,6 +557,8 @@ export function TopicRow({
                             {topic.subtopicsDone ?? 0}/{topic.subtopicsTotal ?? 0}
                         </span>
                     )}
+
+                    {!isContainer && insight}
 
                     {!isContainer && (
                         <StatusMenu status={topic.status} onChange={(next) => handleTopicStatusChange(topic, next)} />

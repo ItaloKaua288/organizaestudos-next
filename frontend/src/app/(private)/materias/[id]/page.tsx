@@ -92,8 +92,12 @@ export default async function DetailMateriaPage({
     // Assuntos com subassuntos são só organizadores: não contam no progresso nem nas revisões.
     const countableTopics = withoutContainers(subject.topics ?? []);
     const totalTopics = countableTopics.length;
-    // Desempenho em questões desta matéria (se a API falhar, o resumo só mostra "Sem questões").
-    const questionStats = (await getQuestionStatsAction().catch(() => null))?.subjects.find((item) => item.id === subject.id) ?? null;
+    // Desempenho em questões desta matéria (se a API falhar, o resumo e a lista só mostram "Sem questões").
+    const allQuestionStats = await getQuestionStatsAction().catch(() => null);
+    const questionStats = allQuestionStats?.subjects.find((item) => item.id === subject.id) ?? null;
+    const topicPerformance = Object.fromEntries((questionStats?.topics ?? []).map((topic) => [topic.id, { total: topic.total, correct: topic.correct, percent: topic.percent }]));
+    const subjectTopicIds = new Set((subject.topics ?? []).map((topic) => topic.id));
+    const topicDaily = (allQuestionStats?.topicDaily ?? []).filter((point) => subjectTopicIds.has(point.topicId));
     const sortedTopics = subject.topics ? [...subject.topics].sort((a, b) => a.order - b.order) : [];
 
     const allReviews: { topicTitle: string; reviewType: string; date: string; concluded: boolean; status: boolean }[] = [];
@@ -242,7 +246,7 @@ export default async function DetailMateriaPage({
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                     {tab === 'assuntos' && (
                         <div className="glass col-span-1 rounded-2xl p-3 md:col-span-3">
-                            <TopicList sortedTopics={sortedTopics} subject={subject} />
+                            <TopicList sortedTopics={sortedTopics} subject={subject} performance={allQuestionStats ? topicPerformance : undefined} topicDaily={topicDaily} />
                             <CreateTopicForm subjectId={subject.id} />
                         </div>
                     )}
