@@ -7,7 +7,7 @@ import { Field, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Download, Ellipsis, FileText, Folder, FolderOpen, GripVertical, Link as LinkLucide, Paperclip, PencilLine, Plus, Trash2 } from "lucide-react";
+import { Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Download, Ellipsis, FileText, Folder, FolderOpen, GripVertical, Link as LinkLucide, ListChecks, Paperclip, PencilLine, Plus, StickyNote, Trash2 } from "lucide-react";
 
 import { useCallback, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
@@ -144,6 +144,9 @@ type TopicRowProps = {
     onToggleCollapse?: () => void;
     /** Conteúdo opcional exibido à direita do título (ex.: desempenho em questões). */
     insight?: ReactNode;
+    /** Atalhos do assunto: registrar questões e criar nota (aparecem só quando informados). */
+    onRegisterQuestions?: () => void;
+    onCreateNote?: () => void;
 } & Omit<SubjectBoxProps, "subject">;
 
 export function TopicRow({
@@ -161,6 +164,8 @@ export function TopicRow({
     isCollapsed = false,
     onToggleCollapse,
     insight,
+    onRegisterQuestions,
+    onCreateNote,
 }: TopicRowProps) {
     // A linha é, ao mesmo tempo, o item arrastado e o alvo onde outro item pode ser solto.
     // Só a alça (o ícone de seis pontos) inicia o arrasto, então botões e links da linha seguem normais.
@@ -457,6 +462,16 @@ export function TopicRow({
 
                 <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
                     <div className={`flex items-center gap-0.5 sm:gap-1 ${ROW_ACTIONS}`}>
+                        {!isContainer && onRegisterQuestions && (
+                            <button type="button" className={`${ICON_LINK} max-sm:hidden`} title="Registrar questões" aria-label={`Registrar questões de ${topic.title}`} onClick={onRegisterQuestions}>
+                                <ListChecks size={15} />
+                            </button>
+                        )}
+                        {!isContainer && onCreateNote && (
+                            <button type="button" className={`${ICON_LINK} max-sm:hidden`} title="Nova nota" aria-label={`Nova nota sobre ${topic.title}`} onClick={onCreateNote}>
+                                <StickyNote size={15} />
+                            </button>
+                        )}
                         {!isContainer && (
                             <label
                                 className={ICON_LINK}
@@ -529,6 +544,24 @@ export function TopicRow({
                                 <Ellipsis size={16} />
                             </PopoverTrigger>
                             <PopoverContent align="end" className="w-52 gap-0.5 p-1.5">
+                                {!isContainer && onRegisterQuestions && (
+                                    <button
+                                        type="button"
+                                        onClick={() => { setIsMoreOpen(false); onRegisterQuestions(); }}
+                                        className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:outline-none sm:hidden"
+                                    >
+                                        <ListChecks size={15} className="text-muted-foreground" /> Registrar questões
+                                    </button>
+                                )}
+                                {!isContainer && onCreateNote && (
+                                    <button
+                                        type="button"
+                                        onClick={() => { setIsMoreOpen(false); onCreateNote(); }}
+                                        className="flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-foreground/6 focus-visible:bg-foreground/6 focus-visible:outline-none sm:hidden"
+                                    >
+                                        <StickyNote size={15} className="text-muted-foreground" /> Nova nota
+                                    </button>
+                                )}
                                 {!isSubtopic && (
                                     <button
                                         type="button"

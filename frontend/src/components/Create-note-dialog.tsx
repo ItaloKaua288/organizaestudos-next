@@ -22,18 +22,31 @@ interface CreateNoteDialogProps {
     subjectId: string
     /** Tags já usadas nesta matéria, sugeridas ao digitar. */
     tagSuggestions?: string[]
+    /** Controle externo de abertura (ex.: aberto pelo menu de um assunto). Sem isto o diálogo abre pelo botão. */
+    open?: boolean
+    onOpenChange?: (open: boolean) => void
+    /** Título e tags já preenchidos ao abrir. */
+    initialTitle?: string
+    initialTags?: string[]
+    /** Esconde o botão "Nova Nota" (quando o diálogo é aberto por outro lugar). */
+    hideTrigger?: boolean
 }
 
-export function CreateNoteDialog({ subjectId, tagSuggestions }: CreateNoteDialogProps) {
+export function CreateNoteDialog({ subjectId, tagSuggestions, open, onOpenChange, initialTitle, initialTags, hideTrigger }: CreateNoteDialogProps) {
     const [conteudo, setConteudo] = useState("")
-    const [tags, setTags] = useState<string[]>([])
+    const [tags, setTags] = useState<string[]>(initialTags ?? [])
     const [files, setFiles] = useState<File[]>([])
-    const [isOpenDialog, setIsOpenDialog] = useState(false)
+    const [innerOpen, setInnerOpen] = useState(false)
+    const isOpenDialog = open ?? innerOpen
+    const setIsOpenDialog = (next: boolean) => {
+        setInnerOpen(next)
+        onOpenChange?.(next)
+    }
     const [isSaving, setIsSaving] = useState(false)
 
     const resetForm = () => {
         setConteudo("")
-        setTags([])
+        setTags(initialTags ?? [])
         setFiles([])
     }
 
@@ -93,6 +106,7 @@ export function CreateNoteDialog({ subjectId, tagSuggestions }: CreateNoteDialog
 
     return (
         <DialogDemo
+            classNameBtn={hideTrigger ? "hidden" : undefined}
             contentBtn={
                 <span className="flex items-center gap-2">
                     <Plus className="h-4 w-4" />
@@ -109,7 +123,7 @@ export function CreateNoteDialog({ subjectId, tagSuggestions }: CreateNoteDialog
             <FieldGroup >
                 <Field className="space-y-2">
                     <Label htmlFor="title-input">Título:</Label>
-                    <Input id="title-input" name="title" placeholder="Ex: Equivalência Lógica" required />
+                    <Input id="title-input" name="title" placeholder="Ex: Equivalência Lógica" defaultValue={initialTitle} required />
                 </Field>
 
                 <Field className="space-y-2">
