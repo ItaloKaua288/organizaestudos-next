@@ -17,8 +17,12 @@ import toast from "react-hot-toast";
 const ICON_BTN =
     "size-8 rounded-lg border-transparent bg-transparent p-0 text-muted-foreground shadow-none backdrop-blur-none hover:bg-foreground/8 hover:text-foreground aria-expanded:bg-foreground/8";
 
+/** Versão com texto (cabeçalho da página da matéria): botão mais largo, o texto some no celular. */
+const LABEL_BTN =
+    "h-8 gap-1.5 rounded-lg border-transparent bg-transparent px-2.5 text-muted-foreground shadow-none backdrop-blur-none hover:bg-foreground/8 hover:text-foreground aria-expanded:bg-foreground/8";
+
 /** Ações do card compacto (editar, ativar/desativar, excluir). O pai decide quando mostrá-las. */
-export function SubjectCardActions({ subject, redirectAfterDelete }: { subject: Subject; /** Rota para ir depois de excluir (usado na página da própria matéria). */ redirectAfterDelete?: string }) {
+export function SubjectCardActions({ subject, redirectAfterDelete, showLabels = false }: { subject: Subject; /** Rota para ir depois de excluir (usado na página da própria matéria). */ redirectAfterDelete?: string; /** Mostra o nome de cada ação ao lado do ícone e separa o botão de excluir. */ showLabels?: boolean }) {
     const router = useRouter();
     const [draftColor, setDraftColor] = useState(subject.color);
     const [isPending, setIsPending] = useState(false);
@@ -70,8 +74,8 @@ export function SubjectCardActions({ subject, redirectAfterDelete }: { subject: 
             <DialogDemo
                 title="Editar a matéria"
                 description="Modifique os detalhes desta matéria."
-                contentBtn={<><PencilLine size={15} /><span className="sr-only">Editar matéria</span></>}
-                classNameBtn={ICON_BTN}
+                contentBtn={<><PencilLine size={15} /><span className={showLabels ? "max-md:sr-only" : "sr-only"}>{showLabels ? "Editar" : "Editar matéria"}</span></>}
+                classNameBtn={showLabels ? LABEL_BTN : ICON_BTN}
                 onSubmit={handleEdit}
                 open={isEditOpen}
                 onOpenChange={setIsEditOpen}
@@ -88,13 +92,15 @@ export function SubjectCardActions({ subject, redirectAfterDelete }: { subject: 
                 </FieldGroup>
             </DialogDemo>
 
-            <SubjectActiveToggle subjectId={subject.id} active={isActive} iconClassName={`${ICON_BTN} cursor-pointer`} />
+            <SubjectActiveToggle subjectId={subject.id} active={isActive} iconClassName={`${showLabels ? LABEL_BTN : ICON_BTN} cursor-pointer`} showLabel={showLabels} />
+
+            {showLabels && <span aria-hidden className="mx-2 h-5 w-px bg-border" />}
 
             <DialogDemo
                 title="Deletar matéria"
                 description="Tem certeza que deseja deletar a matéria? Esta ação é irreversível."
-                contentBtn={<><Trash2 size={15} /><span className="sr-only">Deletar matéria</span></>}
-                classNameBtn={`${ICON_BTN} hover:text-destructive`}
+                contentBtn={<><Trash2 size={15} /><span className={showLabels ? "max-md:sr-only" : "sr-only"}>{showLabels ? "Excluir" : "Deletar matéria"}</span></>}
+                classNameBtn={`${showLabels ? LABEL_BTN : ICON_BTN} hover:bg-destructive/10 hover:text-destructive`}
                 nameConfirmBtn="Excluir"
                 variantConfirmBtn="destructive"
                 onSubmit={handleDelete}

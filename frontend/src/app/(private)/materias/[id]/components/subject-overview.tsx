@@ -4,47 +4,12 @@ import { getDueReview } from "@/lib/review-due";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import type { QuestionSubjectStat } from "@/types/question";
+import { buildSchedule } from "@/lib/subject-schedule";
 import type { Timeline } from "@/types/timeline";
 import type { Topic } from "@/types/topic";
 import { CalendarClock, CircleHelp, History, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-
-const WEEKDAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-const WEEKDAY_LABELS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-
-const normalize = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-/** Próxima sessão do cronograma (hoje, se ainda não terminou) no fuso de São Paulo. */
-function nextSession(timelines: Timeline[] | undefined): { label: string; detail: string; today: boolean } | null {
-    if (!timelines || timelines.length === 0) return null;
-
-    const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date());
-    const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-    const todayIndex = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
-    const nowMinutes = Number(get("hour")) * 60 + Number(get("minute"));
-    const toMinutes = (time: string) => {
-        const [h, m] = (time ?? "").split(":").map(Number);
-        return Number.isFinite(h) ? h * 60 + (m || 0) : 0;
-    };
-
-    let best: { diff: number; start: string; end: string; index: number } | null = null;
-    for (const timeline of timelines) {
-        const index = WEEKDAYS.findIndex((name) => normalize(timeline.day).startsWith(normalize(name)));
-        if (index < 0) continue;
-        let diff = (index - todayIndex + 7) % 7;
-        if (diff === 0 && toMinutes(timeline.end_time) <= nowMinutes) diff = 7;
-        const start = timeline.start_time ?? "";
-        if (!best || diff < best.diff || (diff === best.diff && toMinutes(start) < toMinutes(best.start))) {
-            best = { diff, start, end: timeline.end_time ?? "", index };
-        }
-    }
-    if (!best) return null;
-
-    const when = best.diff === 0 ? "Hoje" : best.diff === 1 ? "Amanhã" : WEEKDAY_LABELS[best.index].replace(/^./, (c) => c.toUpperCase());
-    const hours = best.start ? `${best.start}${best.end ? ` às ${best.end}` : ""}` : "";
-    return { label: when, detail: hours, today: best.diff === 0 };
-}
 
 function Tile({ icon, label, children, hint }: { icon: ReactNode; label: string; children: ReactNode; hint?: ReactNode }) {
     return (
@@ -90,7 +55,15 @@ export function SubjectOverview({
     const answered = stats && stats.total > 0 ? stats : null;
     const level = answered ? getLevel(answered.percent) : null;
     const lastAnswered = stats?.topics.reduce<string | null>((latest, topic) => (topic.lastAnsweredAt && (!latest || topic.lastAnsweredAt > latest) ? topic.lastAnsweredAt : latest), null) ?? null;
-    const next = nextSession(timelines);
+    const schedule = buildSchedule(timelines).next;
+    const nextLabels = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+    const next = schedule
+        ? {
+              today: schedule.inDays === 0,
+              label: schedule.inDays === 0 ? "Hoje" : schedule.inDays === 1 ? "Amanhã" : nextLabels[schedule.session.dayIndex].replace(/^./, (c) => c.toUpperCase()),
+              detail: schedule.session.start ? `${schedule.session.start}${schedule.session.end ? ` às ${schedule.session.end}` : ""}` : "",
+          }
+        : null;
 
     return (
         <Card size="sm">

@@ -9,18 +9,21 @@ import { SubjectActiveToggle } from "@/components/subject-active-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getTodayBR } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { TOPIC_TITLE_SEPARATOR, withoutContainers } from "@/lib/topic-tree";
 import { Topic } from "@/types/topic";
 import DOMPurify from "isomorphic-dompurify";
-import { CalendarClock, CheckCircle2, Clock, CornerDownLeft } from "lucide-react";
+import { CheckCircle2, Clock, CornerDownLeft } from "lucide-react";
 import Link from "next/link";
 import { SubjectCardActions } from "../components/subject-card-actions";
 import { CreateTopicForm } from "./components/create-topic-form";
+import { getProfilesAction } from "@/actions/profiles.actions";
+import { reviewDayNumber, todayDayNumberBR } from "@/lib/review-due";
+import { SubjectCalendar, type CalendarReview } from "./components/subject-calendar";
 import { SubjectOverview } from "./components/subject-overview";
+import { SubjectScheduleCard } from "./components/subject-schedule-card";
 import { TopicList } from "./components/topic-list";
 import type { Metadata } from "next";
 
@@ -98,6 +101,17 @@ export default async function DetailMateriaPage({
     const topicPerformance = Object.fromEntries((questionStats?.topics ?? []).map((topic) => [topic.id, { total: topic.total, correct: topic.correct, percent: topic.percent }]));
     const subjectTopicIds = new Set((subject.topics ?? []).map((topic) => topic.id));
     const topicDaily = (allQuestionStats?.topicDaily ?? []).filter((point) => subjectTopicIds.has(point.topicId));
+    const profilesState = await getProfilesAction().catch(() => null);
+    const examDate = profilesState?.profiles.find((profile) => profile.id === profilesState.activeProfileId)?.examDate?.slice(0, 10) ?? null;
+    const studyDates = [...new Set((allQuestionStats?.subjectDaily ?? []).filter((point) => point.subjectId === subject.id).map((point) => point.date))];
+    const todayDay = todayDayNumberBR();
+    // Revisão pendente de cada assunto concluído: a primeira ainda não feita.
+    const calendarReviews: CalendarReview[] = countableTopics.flatMap((topic) => {
+        if (topic.status !== "CONCLUIDO" || !topic.reviews) return [];
+        const current = [topic.reviews.first, topic.reviews.second, topic.reviews.third].find((review) => review && !review.concluded && review.date);
+        const day = current ? reviewDayNumber(current.date) : null;
+        return current && day !== null ? [{ date: new Date(current.date).toISOString().slice(0, 10), overdue: day < todayDay }] : [];
+    });
     const sortedTopics = subject.topics ? [...subject.topics].sort((a, b) => a.order - b.order) : [];
 
     const allReviews: { topicTitle: string; reviewType: string; date: string; concluded: boolean; status: boolean }[] = [];
@@ -196,8 +210,6 @@ export default async function DetailMateriaPage({
         ),
     };
 
-    const timelineDays = subject.timelines?.map((timeline) => timeline.day)
-
     const sections = [
         { title: "1° Revisão", reviewIndex: 1, icon: <Clock size={20} />, topics: topicTimes.day },
         { title: "2° Revisão", reviewIndex: 2, icon: <Clock size={20} />, topics: topicTimes.week },
@@ -221,7 +233,7 @@ export default async function DetailMateriaPage({
                 description="Assuntos, notas e revisões desta matéria."
                 actions={
                     <>
-                        <SubjectCardActions subject={subject} redirectAfterDelete="/materias" />
+                        <SubjectCardActions subject={subject} redirectAfterDelete="/materias" showLabels />
                         <Link href="/materias" className={buttonVariants({ variant: "outline", size: "sm" })}>
                             <CornerDownLeft /> Matérias
                         </Link>
@@ -331,35 +343,13 @@ export default async function DetailMateriaPage({
                     }
 
                     <div className="flex flex-col gap-4 col-span-1 md:pr-2">
-                        <Card className="w-full" size="sm">
-                            <CardHeader>
-                                <CardTitle className="flex items-center justify-between gap-2">Cronograma <CalendarClock className="size-4 text-muted-foreground" /></CardTitle>
-                                <p className="text-xs text-muted-foreground">Dias da semana em que a matéria aparece no cronograma.</p>
-                            </CardHeader>
-                            <CardContent className="flex flex-wrap gap-1.5">
-                                {timelineDays && timelineDays.length > 0 ? (
-                                    <>
-                                        {timelineDays.map((day) => (
-                                            <Badge key={day} variant="secondary">{day}</Badge>
-                                        ))}
-                                    </>
-
-                                ) : (
-                                    <p className="text-sm text-muted-foreground">Sem dias vinculados.</p>
-                                )}
-                            </CardContent>
-                        </Card>
+                        <SubjectScheduleCard timelines={subject.timelines} />
                         <Card className="w-full" size="sm">
                             <CardHeader>
                                 <CardTitle>Calendário</CardTitle>
                             </CardHeader>
                             <CardContent className="flex justify-center">
-                                <Calendar
-                                    className="w-full max-w-65 rounded-xl p-1"
-                                    classNames={{
-                                        today: "rounded-md bg-primary text-primary-foreground font-semibold",
-                                    }}
-                                />
+                                <SubjectCalendar studyDates={studyDates} reviews={calendarReviews} examDate={examDate} />
                             </CardContent>
                         </Card>
                     </div>

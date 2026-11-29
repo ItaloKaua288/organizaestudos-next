@@ -12,9 +12,11 @@ type SubjectActiveToggleProps = {
     active: boolean;
     /** Classes do botão de ícone (padrão: o estilo antigo, transparente). */
     iconClassName?: string;
+    /** Mostra o texto "Desativar" ao lado do ícone (no celular continua só o ícone). */
+    showLabel?: boolean;
 };
 
-export function SubjectActiveToggle({ subjectId, active, iconClassName }: SubjectActiveToggleProps) {
+export function SubjectActiveToggle({ subjectId, active, iconClassName, showLabel }: SubjectActiveToggleProps) {
     const [isPending, setIsPending] = useState(false);
     const [isOpen, setIsOpen] = useState(false);
 
@@ -64,7 +66,7 @@ export function SubjectActiveToggle({ subjectId, active, iconClassName }: Subjec
         <DialogDemo
             title="Desativar matéria"
             description="Ao desativar, a matéria some das revisões, do cronograma, do dashboard e das anotações, e não poderá receber novos assuntos ou notas. Nada é apagado: ao reativar, tudo volta como estava."
-            contentBtn={<><PowerOff size={15} /><span className="sr-only">Desativar matéria</span></>}
+            contentBtn={<><PowerOff size={15} /><span className={showLabel ? "max-md:sr-only" : "sr-only"}>{showLabel ? "Desativar" : "Desativar matéria"}</span></>}
             classNameBtn={iconClassName ?? "border-none dark:bg-transparent bg-transparent dark:hover:bg-transparent cursor-pointer"}
             nameConfirmBtn={isPending ? "Desativando..." : "Desativar"}
             variantConfirmBtn="destructive"
