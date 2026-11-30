@@ -88,7 +88,7 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
 
     return (
         <div className="flex flex-col gap-4">
-            <ReviewOverview load={reviewLoad} limit={reviewLimit} />
+            <ReviewOverview load={reviewLoad} limit={reviewLimit} topics={topics} />
 
             {/* Filtros */}
             <div className="flex flex-wrap items-center gap-2">
