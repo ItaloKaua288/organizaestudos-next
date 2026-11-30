@@ -33,6 +33,15 @@ const profileSchema = new mongoose.Schema({
         default: null,
         min: 1,
         max: 200
+    },
+    // Critérios de correção das redações deste perfil (nome e nota máxima). Vazio = critérios padrão (Enem).
+    essayCriteria: {
+        type: [{
+            _id: false,
+            name: { type: String, required: true, trim: true, maxlength: 60 },
+            max: { type: Number, required: true, min: 0.5, max: 1000 }
+        }],
+        default: []
     }
 }, { timestamps: true });
 

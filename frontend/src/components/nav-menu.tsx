@@ -29,6 +29,7 @@ export const NavMenu = ({ vertical, ...props }: NavMenuProps) => (
           <NavigationMenuLink className={navigationMenuTriggerStyle()} render={<Link href="/revisoes" />}>Revisões</NavigationMenuLink>
           <NavigationMenuLink className={navigationMenuTriggerStyle()} render={<Link href="/notas" />}>Notas</NavigationMenuLink>
           <NavigationMenuLink className={navigationMenuTriggerStyle()} render={<Link href="/desempenho" />}>Desempenho</NavigationMenuLink>
+          <NavigationMenuLink className={navigationMenuTriggerStyle()} render={<Link href="/redacao" />}>Redação</NavigationMenuLink>
         </NavigationMenuContent>
       </NavigationMenuItem>
       <NavigationMenuItem>

@@ -1,0 +1,41 @@
+export interface EssayCriterionDefinition {
+    name: string;
+    max: number;
+}
+
+export interface EssayCriterionScore extends EssayCriterionDefinition {
+    score: number;
+}
+
+export interface Essay {
+    id: string;
+    theme: string;
+    /** Dia em que foi escrita (AAAA-MM-DD). */
+    writtenAt: string;
+    durationMinutes: number | null;
+    lines: number | null;
+    criteria: EssayCriterionScore[];
+    totalScore: number;
+    maxScore: number;
+    /** Nota total em % da nota máxima. */
+    percent: number;
+    text: string;
+    notes: string;
+}
+
+export interface EssaysState {
+    essays: Essay[];
+    /** Critérios atuais do perfil (usados nas próximas redações). */
+    criteria: EssayCriterionDefinition[];
+    isDefaultCriteria: boolean;
+}
+
+export interface EssayInput {
+    theme: string;
+    writtenAt: string;
+    durationMinutes: number | null;
+    lines: number | null;
+    criteria: EssayCriterionScore[];
+    text: string;
+    notes: string;
+}

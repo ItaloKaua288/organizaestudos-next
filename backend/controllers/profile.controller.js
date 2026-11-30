@@ -10,6 +10,7 @@ import Topic from "../models/topic.model.js";
 import cloudinary from "../utils/cloudinary.js";
 import { deleteNotesWithAttachments } from "../utils/noteAttachments.js";
 import Deck from "../models/deck.model.js";
+import Essay from "../models/essay.model.js";
 import Flashcard from "../models/flashcard.model.js";
 import { clearProfileCache } from "../middleware/profile.js";
 import { parseReviewDailyLimit } from "../utils/reviewLimit.js";
@@ -198,6 +199,7 @@ export const deleteProfile = async (req, res) => {
         // Baralhos e cartões de flashcards do perfil.
         const decks = await Deck.find({ user_id: req.userId, profile_id: profile._id }).select("_id").lean();
         await Flashcard.deleteMany({ deck_id: { $in: decks.map((deck) => deck._id) } });
+        await Essay.deleteMany({ user_id: req.userId, profile_id: profile._id });
         await Deck.deleteMany({ user_id: req.userId, profile_id: profile._id });
         await profile.deleteOne();
         clearProfileCache(req.userId);

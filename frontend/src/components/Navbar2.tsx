@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { checkAuth as checkAuthApi, logout } from "@/services/login.service";
-import { CalendarClock, Captions, ChartColumn, ChevronDown, CircleUser, Kanban, Keyboard, Layers, LayoutDashboard, LogOut, Menu, NotepadText, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, RotateCw, ShieldCheck, type LucideIcon } from "lucide-react";
+import { CalendarClock, Captions, ChartColumn, ChevronDown, CircleUser, Kanban, Keyboard, Layers, LayoutDashboard, LogOut, Menu, NotepadText, PenLine, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, RotateCw, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -56,6 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Acompanhar",
         items: [
             { href: "/desempenho", label: "Desempenho", description: "Acertos e pontos fracos", icon: ChartColumn },
+            { href: "/redacao", label: "Redação", description: "Notas e evolução das redações", icon: PenLine },
         ],
     },
 ];

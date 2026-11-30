@@ -21,6 +21,7 @@ const GO_TO: Record<string, { href: string; label: string }> = {
     c: { href: "/cronograma", label: "Cronograma" },
     n: { href: "/notas", label: "Anotações" },
     p: { href: "/desempenho", label: "Desempenho" },
+    e: { href: "/redacao", label: "Redação" },
     f: { href: "/flashcards", label: "Flashcards" },
 };
 
