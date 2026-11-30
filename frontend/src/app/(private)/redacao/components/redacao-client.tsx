@@ -13,6 +13,8 @@ import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { CriteriaDialog } from "./criteria-dialog";
 import { EssayDialog } from "./essay-dialog";
+import { EssayErrors } from "./essay-errors";
+import { EssayEvolution } from "./essay-evolution";
 import { formatDay, formatDuration, formatScore } from "./essay-utils";
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
@@ -89,6 +91,14 @@ function EssayCard({ essay, onEdit, onDelete, disabled }: { essay: Essay; onEdit
                     })}
                 </ul>
 
+                {essay.errors.length > 0 && (
+                    <ul className="flex flex-wrap gap-1.5" aria-label="Erros observados">
+                        {essay.errors.map((error) => (
+                            <li key={error} className="rounded-full bg-red-500/12 px-2 py-0.5 text-xs text-red-700 dark:text-red-300">{error}</li>
+                        ))}
+                    </ul>
+                )}
+
                 {hasDetails && (
                     <div>
                         <button
@@ -131,6 +141,7 @@ export function RedacaoClient({ state }: { state: EssaysState }) {
     const [essayDialogOpen, setEssayDialogOpen] = useState(false);
     const [criteriaOpen, setCriteriaOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
+    const [tab, setTab] = useState<"redacoes" | "evolucao" | "erros">("redacoes");
 
     const summary = useMemo(() => {
         if (essays.length === 0) return null;
@@ -156,6 +167,7 @@ export function RedacaoClient({ state }: { state: EssaysState }) {
         durationMinutes: essay.durationMinutes,
         lines: essay.lines,
         criteria: essay.criteria,
+        errors: essay.errors,
         text: essay.text,
         notes: essay.notes,
     });
@@ -242,8 +254,32 @@ export function RedacaoClient({ state }: { state: EssaysState }) {
                 </div>
             </div>
 
+            {summary && (
+                <div role="tablist" aria-label="Seções da redação" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-foreground/4 p-1 text-sm sm:inline-grid sm:w-auto sm:self-start">
+                    {([["redacoes", "Redações"], ["evolucao", "Evolução"], ["erros", "Erros"]] as const).map(([key, label]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === key}
+                            onClick={() => setTab(key)}
+                            className={cn(
+                                "cursor-pointer rounded-lg px-4 py-1.5 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
+                                tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground"
+                            )}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+            )}
+
             {summary ? (
                 <>
+                    {tab === "evolucao" && <EssayEvolution essays={essays} />}
+                    {tab === "erros" && <EssayErrors essays={essays} />}
+                    {tab === "redacoes" && (
+                    <>
                     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                         <Stat label="Redações" value={String(essays.length)} hint={`última em ${formatDay(summary.last.writtenAt)}`} />
                         <Stat label="Média" value={formatPercent(summary.average)} valueClass={getLevel(summary.average).text} hint="da nota máxima" />
@@ -261,6 +297,8 @@ export function RedacaoClient({ state }: { state: EssaysState }) {
                             <EssayCard key={essay.id} essay={essay} disabled={isBusy} onEdit={() => openEdit(essay)} onDelete={() => void handleDelete(essay)} />
                         ))}
                     </div>
+                    </>
+                    )}
                 </>
             ) : (
                 <Card>

@@ -41,3 +41,25 @@ export const formatDuration = (minutes: number) => {
     const m = minutes % 60;
     return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
 };
+
+/** Erros comuns de redação, para marcar com um toque (dá para criar outros). */
+export const ERROR_PRESETS = [
+    "Fuga ao tema",
+    "Tangenciamento do tema",
+    "Tese fraca",
+    "Argumentação superficial",
+    "Falta de repertório",
+    "Conclusão fraca",
+    "Proposta incompleta",
+    "Coesão (conectivos)",
+    "Repetição de palavras",
+    "Concordância",
+    "Regência",
+    "Crase",
+    "Pontuação",
+    "Ortografia e acentuação",
+    "Cópia dos textos de apoio",
+    "Poucas linhas",
+];
+
+export const MAX_ERRORS_PER_ESSAY = 15;

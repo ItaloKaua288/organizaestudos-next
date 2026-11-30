@@ -8,7 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Essay, EssayCriterionDefinition, EssayInput } from "@/types/essay";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { formatScore, parseScore, todayBR } from "./essay-utils";
+import { cn } from "@/lib/utils";
+import { Plus } from "lucide-react";
+import { ERROR_PRESETS, MAX_ERRORS_PER_ESSAY, formatScore, parseScore, todayBR } from "./essay-utils";
 
 type EssayDialogProps = {
     open: boolean;
@@ -40,12 +42,29 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
     const [scores, setScores] = useState<string[]>(() => definition.map((_, i) => (essay ? formatScore(essay.criteria[i].score) : "")));
     const [text, setText] = useState(essay?.text ?? "");
     const [notes, setNotes] = useState(essay?.notes ?? "");
+    const [errors, setErrors] = useState<string[]>(essay?.errors ?? []);
+    const [customError, setCustomError] = useState("");
 
     const parsedScores = scores.map(parseScore);
     const maxTotal = definition.reduce((sum, c) => sum + c.max, 0);
     const total = parsedScores.reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0);
     const filled = parsedScores.every((value) => Number.isFinite(value));
     const wordCount = text.trim() === "" ? 0 : text.trim().split(/\s+/).length;
+
+    const hasError = (name: string) => errors.some((item) => item.toLowerCase() === name.toLowerCase());
+    const toggleError = (name: string) => {
+        if (hasError(name)) return setErrors((prev) => prev.filter((item) => item.toLowerCase() !== name.toLowerCase()));
+        if (errors.length >= MAX_ERRORS_PER_ESSAY) return toast.error(`Marque no máximo ${MAX_ERRORS_PER_ESSAY} erros.`);
+        setErrors((prev) => [...prev, name]);
+    };
+    const addCustomError = () => {
+        const name = customError.trim().replace(/\s+/g, " ");
+        if (!name) return;
+        if (!hasError(name)) toggleError(name);
+        setCustomError("");
+    };
+    // Presets primeiro; erros próprios (criados antes) aparecem depois.
+    const errorOptions = [...ERROR_PRESETS, ...errors.filter((item) => !ERROR_PRESETS.some((preset) => preset.toLowerCase() === item.toLowerCase()))];
 
     const submit = () => {
         if (!theme.trim()) return toast.error("Informe o tema da redação.");
@@ -78,6 +97,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
             durationMinutes,
             lines: lineCount,
             criteria: definition.map((c, i) => ({ name: c.name, max: c.max, score: parsedScores[i] })),
+            errors,
             text,
             notes: notes.trim(),
         });
@@ -135,6 +155,46 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                             {filled && maxTotal > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{Math.round((total / maxTotal) * 1000) / 10}%</span>}
                         </span>
                     </p>
+                </fieldset>
+
+                <fieldset className="flex flex-col gap-2">
+                    <legend className="mb-1 text-sm font-medium">
+                        Erros observados <span className="font-normal text-muted-foreground">(opcional · {errors.length}/{MAX_ERRORS_PER_ESSAY})</span>
+                    </legend>
+                    <div className="flex flex-wrap gap-1.5">
+                        {errorOptions.map((name) => (
+                            <button
+                                key={name}
+                                type="button"
+                                aria-pressed={hasError(name)}
+                                onClick={() => toggleError(name)}
+                                className={cn(
+                                    "rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                                    hasError(name) ? "bg-red-500/20 text-red-700 dark:text-red-300" : "bg-foreground/6 text-muted-foreground hover:bg-foreground/12 hover:text-foreground"
+                                )}
+                            >
+                                {name}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="flex gap-2">
+                        <Input
+                            value={customError}
+                            maxLength={40}
+                            placeholder="Outro erro…"
+                            aria-label="Adicionar outro erro"
+                            onChange={(event) => setCustomError(event.target.value)}
+                            onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    addCustomError();
+                                }
+                            }}
+                        />
+                        <Button type="button" variant="outline" onClick={addCustomError} disabled={customError.trim() === ""}>
+                            <Plus className="size-4" /> Adicionar
+                        </Button>
+                    </div>
                 </fieldset>
 
                 <div className="flex flex-col gap-1.5">

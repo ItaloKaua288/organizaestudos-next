@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import Essay, { MAX_CRITERION_NAME, MAX_CRITERION_SCORE, MAX_ESSAY_CRITERIA } from "../models/essay.model.js";
+import Essay, { MAX_CRITERION_NAME, MAX_CRITERION_SCORE, MAX_ERROR_LENGTH, MAX_ESSAY_CRITERIA, MAX_ESSAY_ERRORS } from "../models/essay.model.js";
 import Profile from "../models/profile.model.js";
 
 // Critérios padrão (as 5 competências do Enem). Usados enquanto o perfil não define os próprios.
@@ -31,6 +31,7 @@ const present = (essay) => ({
     durationMinutes: essay.durationMinutes ?? null,
     lines: essay.lines ?? null,
     criteria: (essay.criteria ?? []).map((c) => ({ name: c.name, max: c.max, score: c.score })),
+    errors: essay.errors ?? [],
     totalScore: essay.totalScore,
     maxScore: essay.maxScore,
     percent: essay.maxScore > 0 ? round((essay.totalScore / essay.maxScore) * 100) : 0,
@@ -72,6 +73,26 @@ const optionalInt = (value, label, max) => {
     return { value: number };
 };
 
+/** Erros marcados: sem vazios nem repetidos (ignora maiúsculas), até o limite. */
+function parseErrors(raw) {
+    if (raw === undefined || raw === null) return { errors: [] };
+    if (!Array.isArray(raw)) return { error: "Lista de erros inválida." };
+
+    const seen = new Set();
+    const errors = [];
+    for (const item of raw) {
+        const name = String(item ?? "").trim().replace(/\s+/g, " ");
+        if (!name) continue;
+        if (name.length > MAX_ERROR_LENGTH) return { error: `O nome do erro não pode exceder ${MAX_ERROR_LENGTH} caracteres.` };
+        const key = name.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        errors.push(name);
+    }
+    if (errors.length > MAX_ESSAY_ERRORS) return { error: `Marque no máximo ${MAX_ESSAY_ERRORS} erros por redação.` };
+    return { errors };
+}
+
 /** Valida o corpo de criar/editar. Retorna { data } ou { error }. */
 function parseEssayBody(body) {
     const theme = String(body?.theme ?? "").trim();
@@ -104,6 +125,9 @@ function parseEssayBody(body) {
     const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
     if (notes.length > 2000) return { error: "As observações não podem exceder 2.000 caracteres." };
 
+    const parsedErrors = parseErrors(body?.errors);
+    if (parsedErrors.error) return { error: parsedErrors.error };
+
     return {
         data: {
             theme,
@@ -111,6 +135,7 @@ function parseEssayBody(body) {
             durationMinutes: duration.value,
             lines: lines.value,
             criteria,
+            errors: parsedErrors.errors,
             totalScore: round(criteria.reduce((sum, c) => sum + c.score, 0)),
             maxScore: round(criteria.reduce((sum, c) => sum + c.max, 0)),
             text,

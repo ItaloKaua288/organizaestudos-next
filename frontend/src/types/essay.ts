@@ -19,6 +19,8 @@ export interface Essay {
     maxScore: number;
     /** Nota total em % da nota máxima. */
     percent: number;
+    /** Erros observados nesta redação. */
+    errors: string[];
     text: string;
     notes: string;
 }
@@ -36,6 +38,7 @@ export interface EssayInput {
     durationMinutes: number | null;
     lines: number | null;
     criteria: EssayCriterionScore[];
+    errors: string[];
     text: string;
     notes: string;
 }

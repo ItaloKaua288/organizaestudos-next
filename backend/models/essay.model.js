@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 export const MAX_ESSAY_CRITERIA = 10;
 export const MAX_CRITERION_NAME = 60;
 export const MAX_CRITERION_SCORE = 1000;
+export const MAX_ESSAY_ERRORS = 15;
+export const MAX_ERROR_LENGTH = 40;
 
 // Redação (dissertativo-argumentativa) escrita pelo estudante. Pertence ao perfil de estudo ativo.
 // Cada redação guarda uma cópia dos critérios usados (nome, nota máxima e nota obtida), então mudar os
@@ -26,6 +28,8 @@ const essaySchema = new mongoose.Schema({
         max: { type: Number, required: true, min: 0.5, max: MAX_CRITERION_SCORE },
         score: { type: Number, required: true, min: 0, max: MAX_CRITERION_SCORE }
     }],
+    // Erros observados na redação (ex.: "Fuga ao tema", "Crase"), para o ranking dos mais frequentes.
+    errors: { type: [{ type: String, trim: true, maxlength: MAX_ERROR_LENGTH }], default: [] },
     totalScore: { type: Number, required: true, min: 0 },
     maxScore: { type: Number, required: true, min: 0.5 },
     // Texto da redação e observações/feedback do corretor.
