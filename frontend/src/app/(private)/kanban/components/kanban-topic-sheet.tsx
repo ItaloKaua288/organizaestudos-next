@@ -265,6 +265,23 @@ const PERFORMANCE_CHOICES: { value: ReviewPerformance; label: string; className:
     { value: "FACIL", label: "Fácil", className: "hover:border-blue-500/40 hover:bg-blue-500/15 hover:text-blue-700 dark:hover:text-blue-300" },
 ];
 
+// Espelha as regras do backend (e da página de Revisões): em quantos dias volta a próxima revisão.
+const NEXT_REVIEW_DAYS: Record<1 | 2, Record<ReviewPerformance, number>> = {
+    1: { ERROU: 2, DIFICIL: 4, BOM: 7, FACIL: 12 },
+    2: { ERROU: 7, DIFICIL: 15, BOM: 30, FACIL: 45 },
+};
+const RECURRING_FACTOR: Record<ReviewPerformance, number> = { ERROU: 0.3, DIFICIL: 0.6, BOM: 1.5, FACIL: 2.5 };
+
+function getNextReviewDays(topic: Topic, number: 1 | 2 | 3, performance: ReviewPerformance): number | null {
+    if (number === 3) {
+        const next = Math.round((topic.reviewInterval || 30) * RECURRING_FACTOR[performance]);
+        return Math.min(180, Math.max(7, next));
+    }
+
+    const target = number === 1 ? topic.reviews.second : topic.reviews.third;
+    return target.concluded ? null : NEXT_REVIEW_DAYS[number][performance];
+}
+
 const formatShortDate = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit" });
 
 /** Revisão que vence hoje (ou está atrasada): avalia a dificuldade e conclui ali mesmo. */
@@ -308,21 +325,27 @@ function DueReviewCard({ topic }: { topic: Topic }) {
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">Como foi revisar este assunto?</p>
             <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                {PERFORMANCE_CHOICES.map((choice) => (
+                {PERFORMANCE_CHOICES.map((choice) => {
+                    const days = getNextReviewDays(topic, due.number, choice.value);
+
+                    return (
                     <button
                         key={choice.value}
                         type="button"
                         disabled={isSaving}
                         onClick={() => void conclude(choice.value)}
                         className={cn(
-                            "h-8 cursor-pointer rounded-lg border bg-background/40 px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
+                            "flex h-11 cursor-pointer flex-col items-center justify-center rounded-lg border bg-background/40 px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
                             choice.className
                         )}
                     >
                         {choice.label}
+                        {days !== null && <span className="text-[11px] font-normal opacity-70">{days} {days === 1 ? "dia" : "dias"}</span>}
                     </button>
-                ))}
+                    );
+                })}
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">O número abaixo de cada opção é em quantos dias a próxima revisão volta.</p>
         </div>
     );
 }
