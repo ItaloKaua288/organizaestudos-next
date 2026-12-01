@@ -144,7 +144,7 @@ export const updateTopic = async (req, res) => {
 
         if (isInactive(topic.subject_id)) return inactiveResponse(res);
 
-        if ((status || review1) && (await isContainerTopic(topic._id)))
+        if ((status || review1 || review2 || review3) && (await isContainerTopic(topic._id)))
             return containerResponse(res, "Este assunto possui subassuntos: o status e as revisões são dos subassuntos.");
 
         if (title !== undefined) {
@@ -185,6 +185,12 @@ export const updateTopic = async (req, res) => {
                 topic.review3_concluded = false;
             }
         } else {
+            const customSecond = review2 ? new Date(review2) : null;
+            const customThird = review3 ? new Date(review3) : null;
+
+            if ([review1 && new Date(review1), customSecond, customThird].some((date) => date && isNaN(date.getTime())))
+                return res.status(400).json({ success: false, message: "Data de revisão inválida" });
+
             if (review1) {
                 const baseDate = new Date(review1);
 
@@ -198,8 +204,12 @@ export const updateTopic = async (req, res) => {
                 planner.reserve(baseDate);
 
                 topic.review1 = baseDate;
-                topic.review2 = planner.place(new Date(baseDate.getTime() + 7 * 24 * 60 * 60 * 1000), baseDate);
-                topic.review3 = planner.place(new Date(baseDate.getTime() + 30 * 24 * 60 * 60 * 1000), topic.review2);
+                // Datas da 2ª e da 3ª informadas à mão valem como estão; as demais acompanham a 1ª.
+                topic.review2 = customSecond ?? planner.place(new Date(baseDate.getTime() + 7 * 24 * 60 * 60 * 1000), baseDate);
+                topic.review3 = customThird ?? planner.place(new Date(baseDate.getTime() + 30 * 24 * 60 * 60 * 1000), topic.review2);
+            } else {
+                if (customSecond) topic.review2 = customSecond;
+                if (customThird) topic.review3 = customThird;
             }
         }
 

@@ -196,6 +196,8 @@ const updateTopicSchema = z.object({
     title: z.string().min(1, "O título é obrigatório"),
     link: z.string(),
     review1: z.string(),
+    review2: z.string().optional(),
+    review3: z.string().optional(),
     status: z.preprocess(
         (value) => value === "null" ? null : value,
         z.enum(["CONCLUIDO", "ESTUDANDO", "PENDENTE"]).nullable()
@@ -212,7 +214,7 @@ export async function updateTopicAction(formData: FormData) {
             return { success: false, message: "Dados inválidos enviados no formulário." };
         }
 
-        const { topicId, title, link, review1, status } = validatedData.data;
+        const { topicId, title, link, review1, review2, review3, status } = validatedData.data;
         const baseUrl = await getBaseUrl();
         const headers = await getAuthHeaders();
 
@@ -228,7 +230,7 @@ export async function updateTopicAction(formData: FormData) {
             res = await fetch(`${baseUrl}/topics/${topicId}`, {
                 method: "PUT",
                 headers,
-                body: JSON.stringify({ title, link: link && link.trim() !== "" ? link : null, review1 })
+                body: JSON.stringify({ title, link: link && link.trim() !== "" ? link : null, review1, review2: review2 || undefined, review3: review3 || undefined })
             });
         }
 

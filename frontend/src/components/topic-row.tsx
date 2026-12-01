@@ -192,6 +192,10 @@ export function TopicRow({
     const [editedFirstReviewDate, setEditedFirstReviewDate] = useState('');
     // Data que o campo mostrou ao abrir: só se ela mudar as revisões são reagendadas.
     const [initialFirstReviewDate, setInitialFirstReviewDate] = useState('');
+    const [editedSecondReviewDate, setEditedSecondReviewDate] = useState('');
+    const [initialSecondReviewDate, setInitialSecondReviewDate] = useState('');
+    const [editedThirdReviewDate, setEditedThirdReviewDate] = useState('');
+    const [initialThirdReviewDate, setInitialThirdReviewDate] = useState('');
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [isInfoOpen, setIsInfoOpen] = useState(false);
     const [isAttachmentsOpen, setIsAttachmentsOpen] = useState(false);
@@ -257,6 +261,8 @@ export function TopicRow({
             formData.append("link", editedLink)
             // Data intacta: não envia, para não reagendar as revisões (nem desfazer reagendamentos já feitos).
             formData.append("review1", editedFirstReviewDate !== initialFirstReviewDate ? editedFirstReviewDate : "")
+            formData.append("review2", editedSecondReviewDate !== initialSecondReviewDate ? editedSecondReviewDate : "")
+            formData.append("review3", editedThirdReviewDate !== initialThirdReviewDate ? editedThirdReviewDate : "")
             formData.append("status", "null")
             await updateTopicAction(formData);
             toast.success("Assunto editado!", { id: "edit-topic" });
@@ -276,6 +282,14 @@ export function TopicRow({
             const formattedDate = formatDateForInput(firstReviewDate);
             setEditedFirstReviewDate(formattedDate);
             setInitialFirstReviewDate(formattedDate);
+
+            const reviews = (topic as Topic).reviews;
+            const second = topic.status === 'CONCLUIDO' && reviews?.second?.date ? formatDateForInput(new Date(reviews.second.date)) : '';
+            const third = topic.status === 'CONCLUIDO' && reviews?.third?.date ? formatDateForInput(new Date(reviews.third.date)) : '';
+            setEditedSecondReviewDate(second);
+            setInitialSecondReviewDate(second);
+            setEditedThirdReviewDate(third);
+            setInitialThirdReviewDate(third);
         }
         setIsEditDialogOpen(open);
     };
@@ -522,13 +536,21 @@ export function TopicRow({
                                 )}
                                 {!isContainer && topic.status === 'CONCLUIDO' && (
                                     <Field>
-                                        <Label htmlFor="topic-first-review-date">Data da primeira revisão</Label>
-                                        <Input
-                                            type="date"
-                                            id="topic-first-review-date"
-                                            value={editedFirstReviewDate}
-                                            onChange={(e) => setEditedFirstReviewDate(e.target.value)}
-                                        />
+                                        <Label>Datas das revisões</Label>
+                                        {([
+                                            { id: "topic-first-review-date", label: "1ª revisão", value: editedFirstReviewDate, set: setEditedFirstReviewDate, done: topic.reviews?.first?.concluded },
+                                            { id: "topic-second-review-date", label: "2ª revisão", value: editedSecondReviewDate, set: setEditedSecondReviewDate, done: topic.reviews?.second?.concluded },
+                                            { id: "topic-third-review-date", label: "3ª revisão", value: editedThirdReviewDate, set: setEditedThirdReviewDate, done: topic.reviews?.third?.concluded },
+                                        ]).map((review) => (
+                                            <div key={review.id} className="flex items-center gap-3">
+                                                <Label htmlFor={review.id} className="w-24 shrink-0 font-normal text-muted-foreground">
+                                                    {review.label}
+                                                    {review.done && <span className="block text-[11px] text-emerald-600 dark:text-emerald-400">feita</span>}
+                                                </Label>
+                                                <Input type="date" id={review.id} value={review.value} onChange={(e) => review.set(e.target.value)} />
+                                            </div>
+                                        ))}
+                                        <p className="text-xs text-muted-foreground">Ao mudar só a 1ª, a 2ª e a 3ª acompanham. Datas que você editar na 2ª ou 3ª ficam exatamente como informadas.</p>
                                     </Field>
                                 )}
                             </FieldGroup>
