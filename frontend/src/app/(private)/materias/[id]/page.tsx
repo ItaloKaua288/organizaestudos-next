@@ -98,7 +98,7 @@ export default async function DetailMateriaPage({
     // Desempenho em questões desta matéria (se a API falhar, o resumo e a lista só mostram "Sem questões").
     const allQuestionStats = await getQuestionStatsAction().catch(() => null);
     const questionStats = allQuestionStats?.subjects.find((item) => item.id === subject.id) ?? null;
-    const topicPerformance = Object.fromEntries((questionStats?.topics ?? []).map((topic) => [topic.id, { total: topic.total, correct: topic.correct, percent: topic.percent }]));
+    const topicPerformance = Object.fromEntries((questionStats?.topics ?? []).map((topic) => [topic.id, { total: topic.total, correct: topic.correct, percent: topic.percent, lastAnsweredAt: topic.lastAnsweredAt }]));
     const subjectTopicIds = new Set((subject.topics ?? []).map((topic) => topic.id));
     const topicDaily = (allQuestionStats?.topicDaily ?? []).filter((point) => subjectTopicIds.has(point.topicId));
     const profilesState = await getProfilesAction().catch(() => null);

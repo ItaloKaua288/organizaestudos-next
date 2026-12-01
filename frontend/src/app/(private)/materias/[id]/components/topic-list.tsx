@@ -10,12 +10,13 @@ import { Input } from "@/components/ui/input";
 import { useCollapsedFolders } from "@/hooks/use-collapsed-folders";
 import { useTopicReorder } from "@/hooks/use-topic-reorder";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
+import { formatRelativeTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import { QuestionEntryInput, QuestionTopicDailyPoint } from "@/types/question";
 import { Subject } from "@/types/subject";
 import { Topic, TopicStatus } from "@/types/topic";
 import { DndContext } from "@dnd-kit/core";
-import { Search, X } from "lucide-react";
+import { History, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
@@ -57,6 +58,16 @@ export function TopicList({ sortedTopics, subject, performance, topicDaily }: To
     }, [topicDaily]);
 
     const leafTopics = useMemo(() => topics.filter((topic) => !topic.isContainer), [topics]);
+    // Último assunto estudado = o que recebeu questões registradas mais recentemente.
+    const lastStudied = useMemo(() => {
+        let best: { topic: Topic; at: string } | null = null;
+        for (const topic of leafTopics) {
+            const at = performance?.[topic.id]?.lastAnsweredAt;
+            if (at && (!best || new Date(at) > new Date(best.at))) best = { topic, at };
+        }
+        return best;
+    }, [leafTopics, performance]);
+
     const counts = useMemo(
         () => ({
             ALL: leafTopics.length,
@@ -118,6 +129,15 @@ export function TopicList({ sortedTopics, subject, performance, topicDaily }: To
         <>
             {leafTopics.length > 0 && (
                 <div className="mb-3 flex flex-col gap-2 px-1 pt-1">
+                    {lastStudied && (
+                        <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+                            <History aria-hidden className="size-4 shrink-0" />
+                            <span className="min-w-0 truncate">
+                                Último estudado: <span className="font-medium text-foreground">{lastStudied.topic.parentTitle ? `${lastStudied.topic.parentTitle} › ${lastStudied.topic.title}` : lastStudied.topic.title}</span>
+                            </span>
+                            <span className="shrink-0 text-xs">· {formatRelativeTime(lastStudied.at)}</span>
+                        </p>
+                    )}
                     <div className="relative">
                         <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input

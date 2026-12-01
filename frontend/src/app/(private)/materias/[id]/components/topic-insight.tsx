@@ -9,6 +9,8 @@ export type TopicPerformance = {
     total: number;
     correct: number;
     percent: number;
+    /** Quando as questões deste assunto foram registradas pela última vez (ISO). */
+    lastAnsweredAt?: string | null;
 };
 
 const TREND = {
