@@ -7,6 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { describeFailure, toastError, toastUndo } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
 import { Essay, EssayCriterionDefinition, EssayInput, EssaysState } from "@/types/essay";
+import { EssaySkeleton } from "@/types/essaySkeleton";
+import { Repertoire } from "@/types/repertoire";
 import { ChevronDown, Clock, FileText, ListChecks, PenLine, Pencil, Plus, Rows3, Settings2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -15,6 +17,8 @@ import { CriteriaDialog } from "./criteria-dialog";
 import { EssayDialog } from "./essay-dialog";
 import { EssayErrors } from "./essay-errors";
 import { EssayEvolution } from "./essay-evolution";
+import { EssayRepertorio } from "./essay-repertorio";
+import { EssayEsqueleto } from "./essay-esqueleto";
 import { formatDay, formatDuration, formatScore } from "./essay-utils";
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
@@ -133,7 +137,7 @@ function EssayCard({ essay, onEdit, onDelete, disabled }: { essay: Essay; onEdit
     );
 }
 
-export function RedacaoClient({ state }: { state: EssaysState }) {
+export function RedacaoClient({ state, repertoires, skeletons }: { state: EssaysState; repertoires: Repertoire[]; skeletons: EssaySkeleton[] }) {
     const router = useRouter();
     const { essays, criteria, isDefaultCriteria } = state;
 
@@ -141,7 +145,7 @@ export function RedacaoClient({ state }: { state: EssaysState }) {
     const [essayDialogOpen, setEssayDialogOpen] = useState(false);
     const [criteriaOpen, setCriteriaOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
-    const [tab, setTab] = useState<"redacoes" | "evolucao" | "erros">("redacoes");
+    const [tab, setTab] = useState<"redacoes" | "evolucao" | "erros" | "repertorio" | "esqueleto">("redacoes");
 
     const summary = useMemo(() => {
         if (essays.length === 0) return null;
@@ -234,47 +238,51 @@ export function RedacaoClient({ state }: { state: EssaysState }) {
         }
     };
 
+    const isEssayTab = tab === "redacoes" || tab === "evolucao" || tab === "erros";
     const maxTotal = criteria.reduce((sum, c) => sum + c.max, 0);
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <ListChecks className="size-4" aria-hidden />
-                    {criteria.length} {criteria.length === 1 ? "critério" : "critérios"} · nota máxima {formatScore(maxTotal)}
-                    {isDefaultCriteria && <span className="text-xs">(modelo padrão, ajuste ao da sua banca)</span>}
-                </p>
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setCriteriaOpen(true)} disabled={isBusy}>
-                        <Settings2 className="size-4" /> Critérios
-                    </Button>
-                    <Button size="sm" onClick={openNew} disabled={isBusy}>
-                        <Plus className="size-4" /> Nova redação
-                    </Button>
-                </div>
+            <div role="tablist" aria-label="Seções da redação" className="flex gap-1 self-start overflow-x-auto rounded-xl border border-border bg-foreground/4 p-1 text-sm max-w-full">
+                {([["redacoes", "Redações"], ["evolucao", "Evolução"], ["erros", "Erros"], ["repertorio", "Repertório"], ["esqueleto", "Esqueleto"]] as const).map(([key, label]) => (
+                    <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === key}
+                        onClick={() => setTab(key)}
+                        className={cn(
+                            "shrink-0 cursor-pointer rounded-lg px-4 py-1.5 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
+                            tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground"
+                        )}
+                    >
+                        {label}
+                    </button>
+                ))}
             </div>
 
-            {summary && (
-                <div role="tablist" aria-label="Seções da redação" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-foreground/4 p-1 text-sm sm:inline-grid sm:w-auto sm:self-start">
-                    {([["redacoes", "Redações"], ["evolucao", "Evolução"], ["erros", "Erros"]] as const).map(([key, label]) => (
-                        <button
-                            key={key}
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === key}
-                            onClick={() => setTab(key)}
-                            className={cn(
-                                "cursor-pointer rounded-lg px-4 py-1.5 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
-                                tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground"
-                            )}
-                        >
-                            {label}
-                        </button>
-                    ))}
+            {isEssayTab && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <ListChecks className="size-4" aria-hidden />
+                        {criteria.length} {criteria.length === 1 ? "critério" : "critérios"} · nota máxima {formatScore(maxTotal)}
+                        {isDefaultCriteria && <span className="text-xs">(modelo padrão, ajuste ao da sua banca)</span>}
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setCriteriaOpen(true)} disabled={isBusy}>
+                            <Settings2 className="size-4" /> Critérios
+                        </Button>
+                        <Button size="sm" onClick={openNew} disabled={isBusy}>
+                            <Plus className="size-4" /> Nova redação
+                        </Button>
+                    </div>
                 </div>
             )}
 
-            {summary ? (
+            {tab === "repertorio" && <EssayRepertorio repertoires={repertoires} />}
+            {tab === "esqueleto" && <EssayEsqueleto skeletons={skeletons} />}
+
+            {isEssayTab && (summary ? (
                 <>
                     {tab === "evolucao" && <EssayEvolution essays={essays} />}
                     {tab === "erros" && <EssayErrors essays={essays} />}
@@ -316,7 +324,7 @@ export function RedacaoClient({ state }: { state: EssaysState }) {
                         </div>
                     </CardContent>
                 </Card>
-            )}
+            ))}
 
             <EssayDialog open={essayDialogOpen} onOpenChange={setEssayDialogOpen} essay={editing} criteria={criteria} isBusy={isBusy} onSubmit={(input) => void handleSubmit(input)} />
             <CriteriaDialog open={criteriaOpen} onOpenChange={setCriteriaOpen} criteria={criteria} isBusy={isBusy} onSave={(next) => void handleSaveCriteria(next)} />

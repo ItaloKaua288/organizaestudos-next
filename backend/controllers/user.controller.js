@@ -12,6 +12,9 @@ import cloudinary from '../utils/cloudinary.js';
 import { deleteNotesWithAttachments } from "../utils/noteAttachments.js";
 import Deck from '../models/deck.model.js';
 import Flashcard from '../models/flashcard.model.js';
+import Essay from '../models/essay.model.js';
+import Repertoire from '../models/repertoire.model.js';
+import EssaySkeleton from '../models/essaySkeleton.model.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_NAME_LENGTH = 60;
@@ -360,6 +363,9 @@ export const deleteUserAdmin = async (req, res) => {
             CycleHistory.deleteMany({ user_id: id }),
             Flashcard.deleteMany({ user_id: id }),
             Deck.deleteMany({ user_id: id }),
+            Essay.deleteMany({ user_id: id }),
+            Repertoire.deleteMany({ user_id: id }),
+            EssaySkeleton.deleteMany({ user_id: id }),
         ]);
         await User.findByIdAndDelete(id);
 
