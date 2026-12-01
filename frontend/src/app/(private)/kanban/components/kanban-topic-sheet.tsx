@@ -1,16 +1,22 @@
 "use client";
 
-import { changeReviewStatus } from "@/actions/review.actions";
+import { createQuestionLogsAction } from "@/actions/questions.actions";
+import { changeReviewStatus, type ReviewPerformance } from "@/actions/review.actions";
 import { deleteAttachAction, openTopicAttachmentAction } from "@/actions/topics.actions";
 import { getQuestionStatsAction } from "@/actions/questions.actions";
+import { CreateNoteDialog } from "@/components/Create-note-dialog";
+import { QuestionLogDialog } from "@/components/question-log-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadTopicAttachment } from "@/lib/download-attachment";
+import { getDueReview } from "@/lib/review-due";
+import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
-import type { QuestionTopicStat } from "@/types/question";
+import type { QuestionEntryInput, QuestionTopicStat } from "@/types/question";
 import type { Topic, TopicStatus } from "@/types/topic";
-import { BookText, Check, Download, ExternalLink, FileText, Link2, NotebookPen, RotateCw, Trash2 } from "lucide-react";
+import { BookText, Check, ClipboardCheck, Download, ExternalLink, FileText, Link2, NotebookPen, RotateCw, StickyNote, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { getColumn, KANBAN_COLUMNS } from "./kanban-config";
@@ -66,8 +72,38 @@ function TopicDetail({
     manage: boolean;
     onSubjectPage: boolean;
 }) {
+    const router = useRouter();
     const title = getOwnTitle(topic);
     const subject = topic.subject;
+    const [questionsOpen, setQuestionsOpen] = useState(false);
+    const [noteOpen, setNoteOpen] = useState(false);
+    const [isBusy, setIsBusy] = useState(false);
+    // Muda ao registrar questões, para o resumo de "Questões" buscar os números de novo.
+    const [questionsVersion, setQuestionsVersion] = useState(0);
+
+    const questionGroups = [{ id: subject.id, title: subject.title, color: subject.color, topics: [{ id: topic.id, title }] }];
+
+    const registerQuestions = async (entries: QuestionEntryInput[]) => {
+        if (isBusy) return;
+        setIsBusy(true);
+        const toastId = "topic-sheet-questions";
+        toast.loading("Registrando questões...", { id: toastId });
+        try {
+            const result = await createQuestionLogsAction(entries);
+            if (result.success) {
+                toast.success(result.message, { id: toastId });
+                setQuestionsOpen(false);
+                setQuestionsVersion((value) => value + 1);
+                router.refresh();
+            } else {
+                toastError(describeFailure("Não foi possível registrar as questões", result.message), { id: toastId });
+            }
+        } catch (error) {
+            toastError(describeFailure("Erro ao registrar as questões", error), { id: toastId, retry: () => void registerQuestions(entries) });
+        } finally {
+            setIsBusy(false);
+        }
+    };
 
     return (
         <>
@@ -89,10 +125,21 @@ function TopicDetail({
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-5">
                 <ReviewsSection topic={topic} manage={manage} />
                 <MaterialSection topic={topic} manage={manage} onSubjectPage={onSubjectPage} />
-                <QuestionsSection topicId={topic.id} />
+                <QuestionsSection topicId={topic.id} version={questionsVersion} />
             </div>
 
-            <footer className="flex shrink-0 flex-wrap gap-2 border-t px-5 py-4">
+            <footer className="flex shrink-0 flex-col gap-3 border-t px-5 py-4">
+                <div className="grid grid-cols-2 gap-2">
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setQuestionsOpen(true)}>
+                        <ClipboardCheck aria-hidden />
+                        Registrar questões
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" onClick={() => setNoteOpen(true)}>
+                        <StickyNote aria-hidden />
+                        Nova anotação
+                    </Button>
+                </div>
+                <div className="flex flex-wrap gap-2">
                 {!onSubjectPage && (
                     <Link href={`/materias/${subject.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                         <BookText aria-hidden />
@@ -103,7 +150,32 @@ function TopicDetail({
                     <NotebookPen aria-hidden />
                     Anotações da matéria
                 </Link>
+                </div>
             </footer>
+
+            <QuestionLogDialog
+                open={questionsOpen}
+                onOpenChange={setQuestionsOpen}
+                title="Registrar questões"
+                description="Informe quantas questões você fez e quantas acertou neste assunto."
+                groups={questionGroups}
+                defaultTopicId={topic.id}
+                required
+                submitLabel="Registrar"
+                isBusy={isBusy}
+                onSubmit={registerQuestions}
+            />
+
+            {noteOpen && (
+                <CreateNoteDialog
+                    subjectId={subject.id}
+                    open
+                    onOpenChange={setNoteOpen}
+                    initialTitle={title}
+                    initialTags={[]}
+                    hideTrigger
+                />
+            )}
         </>
     );
 }
@@ -186,6 +258,75 @@ function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: 
     );
 }
 
+const PERFORMANCE_CHOICES: { value: ReviewPerformance; label: string; className: string }[] = [
+    { value: "ERROU", label: "Muito difícil", className: "hover:border-red-500/40 hover:bg-red-500/15 hover:text-red-700 dark:hover:text-red-300" },
+    { value: "DIFICIL", label: "Difícil", className: "hover:border-orange-500/40 hover:bg-orange-500/15 hover:text-orange-700 dark:hover:text-orange-300" },
+    { value: "BOM", label: "Bom", className: "hover:border-emerald-500/40 hover:bg-emerald-500/15 hover:text-emerald-700 dark:hover:text-emerald-300" },
+    { value: "FACIL", label: "Fácil", className: "hover:border-blue-500/40 hover:bg-blue-500/15 hover:text-blue-700 dark:hover:text-blue-300" },
+];
+
+const formatShortDate = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit" });
+
+/** Revisão que vence hoje (ou está atrasada): avalia a dificuldade e conclui ali mesmo. */
+function DueReviewCard({ topic }: { topic: Topic }) {
+    const due = getDueReview(topic);
+    const [isSaving, setIsSaving] = useState(false);
+    const [finished, setFinished] = useState(false);
+
+    if (!due || finished) return null;
+
+    async function conclude(performance: ReviewPerformance) {
+        if (!due || isSaving) return;
+        const toastId = "topic-sheet-review";
+        setIsSaving(true);
+
+        try {
+            toast.loading("Concluindo revisão...", { id: toastId });
+            const result = await changeReviewStatus(topic.id, `review${due.number}`, true, performance);
+
+            if (!result.success) {
+                toastError(describeFailure("Não foi possível concluir a revisão", result.error), { id: toastId, retry: () => void conclude(performance) });
+                return;
+            }
+
+            setFinished(true);
+            const next = result.nextReview;
+            toast.success(next ? `Revisão concluída! Próxima em ${next.days} dias (${formatShortDate(next.date)}).` : "Revisão concluída!", { id: toastId });
+        } catch (error) {
+            toastError(describeFailure("Erro ao concluir a revisão", error), { id: toastId, retry: () => void conclude(performance) });
+        } finally {
+            setIsSaving(false);
+        }
+    }
+
+    const when = due.overdueDays === 0 ? "vence hoje" : `atrasada há ${due.overdueDays} ${due.overdueDays === 1 ? "dia" : "dias"}`;
+
+    return (
+        <div className="mb-4 rounded-xl border border-primary/30 bg-primary/8 p-3">
+            <p className="text-sm font-medium">
+                {due.number}ª revisão {when}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Como foi revisar este assunto?</p>
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {PERFORMANCE_CHOICES.map((choice) => (
+                    <button
+                        key={choice.value}
+                        type="button"
+                        disabled={isSaving}
+                        onClick={() => void conclude(choice.value)}
+                        className={cn(
+                            "h-8 cursor-pointer rounded-lg border bg-background/40 px-2 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50",
+                            choice.className
+                        )}
+                    >
+                        {choice.label}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 function ReviewsSection({ topic, manage }: { topic: Topic; manage: boolean }) {
     const [undoing, setUndoing] = useState<number | null>(null);
 
@@ -223,6 +364,8 @@ function ReviewsSection({ topic, manage }: { topic: Topic; manage: boolean }) {
     return (
         <section>
             <SectionTitle aside={`${done} de 3 feitas`}>Revisões</SectionTitle>
+
+            <DueReviewCard topic={topic} />
 
             <ol className="flex flex-col">
                 {steps.map((step, index) => (
@@ -416,36 +559,47 @@ function MaterialSection({ topic, manage, onSubjectPage }: { topic: Topic; manag
 
 type QuestionsState = { phase: "loading" } | { phase: "error" } | { phase: "ready"; stat: QuestionTopicStat | null };
 
-function QuestionsSection({ topicId }: { topicId: string }) {
-    const [state, setState] = useState<QuestionsState>({ phase: "loading" });
+// Último resultado buscado: ao reabrir o painel os números já aparecem (e são atualizados em seguida).
+let cachedStats: Awaited<ReturnType<typeof getQuestionStatsAction>> | null = null;
 
-    // O painel é remontado a cada assunto (key), então o estado começa sempre em "loading".
+const findStat = (stats: NonNullable<typeof cachedStats>, topicId: string): QuestionTopicStat | null =>
+    stats.subjects.flatMap((subject) => subject.topics).find((item) => item.id === topicId) ?? null;
+
+function QuestionsSection({ topicId, version }: { topicId: string; version: number }) {
+    const [state, setState] = useState<QuestionsState>(() => (cachedStats ? { phase: "ready", stat: findStat(cachedStats, topicId) } : { phase: "loading" }));
+
     useEffect(() => {
         let cancelled = false;
 
         getQuestionStatsAction()
             .then((stats) => {
-                if (cancelled) return;
-                const stat = stats.subjects.flatMap((subject) => subject.topics).find((item) => item.id === topicId) ?? null;
-                setState({ phase: "ready", stat });
+                cachedStats = stats;
+                if (!cancelled) setState({ phase: "ready", stat: findStat(stats, topicId) });
             })
             .catch(() => {
-                if (!cancelled) setState({ phase: "error" });
+                if (!cancelled) setState((current) => (current.phase === "ready" ? current : { phase: "error" }));
             });
 
         return () => {
             cancelled = true;
         };
-    }, [topicId]);
+    }, [topicId, version]);
 
     return (
         <section aria-busy={state.phase === "loading"}>
             <SectionTitle>Questões</SectionTitle>
 
+            {/* Mesmo formato e altura do resumo, para o painel não mudar de tamanho quando os números chegam. */}
             {state.phase === "loading" && (
-                <div className="space-y-2" aria-label="Carregando questões">
+                <div className="flex flex-col gap-2.5" aria-label="Carregando questões">
+                    <div className="flex h-8 items-center">
+                        <div className="h-6 w-24 animate-pulse rounded bg-foreground/10" />
+                    </div>
                     <div className="h-2 w-full animate-pulse rounded-full bg-foreground/10" />
-                    <div className="h-4 w-2/3 animate-pulse rounded bg-foreground/10" />
+                    <div className="flex h-10 flex-col justify-center gap-1.5">
+                        <div className="h-3.5 w-full animate-pulse rounded bg-foreground/10" />
+                        <div className="h-3.5 w-2/3 animate-pulse rounded bg-foreground/10" />
+                    </div>
                 </div>
             )}
 
@@ -453,11 +607,7 @@ function QuestionsSection({ topicId }: { topicId: string }) {
 
             {state.phase === "ready" && (!state.stat || state.stat.total === 0) && (
                 <p className="text-sm text-balance text-muted-foreground">
-                    Nenhuma questão registrada neste assunto. Registre em{" "}
-                    <Link href="/desempenho" className="rounded-sm font-medium text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none">
-                        Desempenho
-                    </Link>
-                    .
+                    Nenhuma questão registrada neste assunto. Use “Registrar questões” abaixo.
                 </p>
             )}
 
