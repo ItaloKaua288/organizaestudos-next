@@ -390,6 +390,29 @@ const RECURRING_FACTOR = { ERROU: 0.3, DIFICIL: 0.6, BOM: 1.5, FACIL: 2.5 };
 const RECURRING_MIN_DAYS = 7;
 const RECURRING_MAX_DAYS = 60;
 const DEFAULT_RECURRING_DAYS = 30;
+
+// Intervalos da revisão que se repete para cada avaliação. Cada nível fica sempre acima do anterior
+// (nenhuma data repetida), mesmo quando o limite máximo "achata" os valores de cima.
+const RECURRING_ORDER = ["ERROU", "DIFICIL", "BOM", "FACIL"];
+const recurringGap = (days) => Math.max(1, Math.round(days * 0.2));
+
+const recurringIntervals = (current) => {
+    const days = {};
+    let previous = null;
+    for (const rating of RECURRING_ORDER) {
+        let value = Math.max(RECURRING_MIN_DAYS, Math.round(current * RECURRING_FACTOR[rating]));
+        if (previous !== null) value = Math.max(value, previous + recurringGap(previous));
+        days[rating] = previous = value;
+    }
+
+    let next = null;
+    for (const rating of [...RECURRING_ORDER].reverse()) {
+        let value = Math.min(RECURRING_MAX_DAYS, days[rating]);
+        if (next !== null && value >= next) value = next - recurringGap(next);
+        days[rating] = next = value;
+    }
+    return days;
+};
 const REVIEW_LOG_LIMIT = 20;
 const REVIEW_DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -440,8 +463,7 @@ export const concludedReview = async (req, res) => {
             let nextInterval = currentInterval;
 
             if (rating) {
-                nextInterval = Math.round(currentInterval * RECURRING_FACTOR[rating]);
-                nextInterval = Math.min(RECURRING_MAX_DAYS, Math.max(RECURRING_MIN_DAYS, nextInterval));
+                nextInterval = recurringIntervals(currentInterval)[rating];
             }
 
             entry.target = "review3";

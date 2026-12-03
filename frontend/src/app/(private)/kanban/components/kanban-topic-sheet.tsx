@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadTopicAttachment } from "@/lib/download-attachment";
 import { getDueReview } from "@/lib/review-due";
+import { recurringIntervals } from "@/lib/review-interval";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
 import type { QuestionEntryInput, QuestionTopicStat } from "@/types/question";
@@ -270,12 +271,10 @@ const NEXT_REVIEW_DAYS: Record<1 | 2, Record<ReviewPerformance, number>> = {
     1: { ERROU: 2, DIFICIL: 4, BOM: 7, FACIL: 12 },
     2: { ERROU: 7, DIFICIL: 15, BOM: 30, FACIL: 45 },
 };
-const RECURRING_FACTOR: Record<ReviewPerformance, number> = { ERROU: 0.3, DIFICIL: 0.6, BOM: 1.5, FACIL: 2.5 };
 
 function getNextReviewDays(topic: Topic, number: 1 | 2 | 3, performance: ReviewPerformance): number | null {
     if (number === 3) {
-        const next = Math.round(Math.min(60, topic.reviewInterval || 30) * RECURRING_FACTOR[performance]);
-        return Math.min(60, Math.max(7, next));
+        return recurringIntervals(topic.reviewInterval)[performance];
     }
 
     const target = number === 1 ? topic.reviews.second : topic.reviews.third;
