@@ -388,7 +388,7 @@ const NEXT_REVIEW_DAYS = {
 };
 const RECURRING_FACTOR = { ERROU: 0.3, DIFICIL: 0.6, BOM: 1.5, FACIL: 2.5 };
 const RECURRING_MIN_DAYS = 7;
-const RECURRING_MAX_DAYS = 180;
+const RECURRING_MAX_DAYS = 45;
 const DEFAULT_RECURRING_DAYS = 30;
 const REVIEW_LOG_LIMIT = 20;
 const REVIEW_DAY_MS = 24 * 60 * 60 * 1000;
@@ -435,7 +435,8 @@ export const concludedReview = async (req, res) => {
         const daysFromToday = (date) => Math.round((date.getTime() - getTodayBR().getTime()) / REVIEW_DAY_MS);
 
         if (review === "review3") {
-            const currentInterval = topic.review3_interval || DEFAULT_RECURRING_DAYS;
+            // Intervalos antigos acima do limite máximo são tratados como o próprio limite.
+            const currentInterval = Math.min(RECURRING_MAX_DAYS, topic.review3_interval || DEFAULT_RECURRING_DAYS);
             let nextInterval = currentInterval;
 
             if (rating) {

@@ -274,8 +274,8 @@ const RECURRING_FACTOR: Record<ReviewPerformance, number> = { ERROU: 0.3, DIFICI
 
 function getNextReviewDays(topic: Topic, number: 1 | 2 | 3, performance: ReviewPerformance): number | null {
     if (number === 3) {
-        const next = Math.round((topic.reviewInterval || 30) * RECURRING_FACTOR[performance]);
-        return Math.min(180, Math.max(7, next));
+        const next = Math.round(Math.min(45, topic.reviewInterval || 30) * RECURRING_FACTOR[performance]);
+        return Math.min(45, Math.max(7, next));
     }
 
     const target = number === 1 ? topic.reviews.second : topic.reviews.third;
