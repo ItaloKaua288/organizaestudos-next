@@ -67,7 +67,7 @@ const NEXT_REVIEW_DAYS: Record<1 | 2, Record<ReviewPerformance, number>> = {
 };
 const RECURRING_FACTOR: Record<ReviewPerformance, number> = { ERROU: 0.3, DIFICIL: 0.6, BOM: 1.5, FACIL: 2.5 };
 const RECURRING_MIN_DAYS = 7;
-const RECURRING_MAX_DAYS = 45;
+const RECURRING_MAX_DAYS = 60;
 const DEFAULT_RECURRING_DAYS = 30;
 
 // Dias até a próxima revisão para cada avaliação; null quando a avaliação não reagenda nada.
