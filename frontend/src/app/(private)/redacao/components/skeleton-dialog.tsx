@@ -85,7 +85,7 @@ function SkeletonForm({ onOpenChange, skeleton, isBusy, onSubmit }: SkeletonDial
     };
 
     return (
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
                 <DialogTitle>{skeleton ? "Editar esqueleto" : "Novo esqueleto"}</DialogTitle>
                 <DialogDescription>Monte o seu modelo de redação: as partes do texto e o que escrever em cada uma.</DialogDescription>
@@ -102,7 +102,7 @@ function SkeletonForm({ onOpenChange, skeleton, isBusy, onSubmit }: SkeletonDial
                     <Input id="skeleton-description" value={description} maxLength={300} placeholder="Quando usar este esqueleto" onChange={(event) => setDescription(event.target.value)} />
                 </div>
 
-                <fieldset className="flex flex-col gap-3">
+                <fieldset className="flex min-w-0 flex-col gap-3">
                     <legend className="mb-1 flex w-full flex-wrap items-center justify-between gap-2 text-sm font-medium">
                         <span>Partes <span className="font-normal text-muted-foreground">({rows.length}/{MAX_SECTIONS})</span></span>
                         {!skeleton && (

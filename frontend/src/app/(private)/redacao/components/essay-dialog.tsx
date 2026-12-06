@@ -104,7 +104,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
     };
 
     return (
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
                 <DialogTitle>{essay ? "Editar redação" : "Nova redação"}</DialogTitle>
                 <DialogDescription>Informe o tema e a nota que você tirou em cada critério.</DialogDescription>
@@ -131,11 +131,11 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                     </div>
                 </div>
 
-                <fieldset className="flex flex-col gap-2 rounded-xl border p-3">
+                <fieldset className="flex min-w-0 flex-col gap-2 rounded-xl border p-3">
                     <legend className="px-1 text-sm font-medium">Nota por critério</legend>
                     {definition.map((criterion, index) => (
                         <div key={criterion.name} className="flex items-center justify-between gap-3">
-                            <Label htmlFor={`essay-score-${index}`} className="min-w-0 flex-1 truncate font-normal">{criterion.name}</Label>
+                            <Label htmlFor={`essay-score-${index}`} className="min-w-0 flex-1 font-normal leading-snug">{criterion.name}</Label>
                             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <Input
                                     id={`essay-score-${index}`}
@@ -157,7 +157,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                     </p>
                 </fieldset>
 
-                <fieldset className="flex flex-col gap-2">
+                <fieldset className="flex min-w-0 flex-col gap-2">
                     <legend className="mb-1 text-sm font-medium">
                         Erros observados <span className="font-normal text-muted-foreground">(opcional · {errors.length}/{MAX_ERRORS_PER_ESSAY})</span>
                     </legend>

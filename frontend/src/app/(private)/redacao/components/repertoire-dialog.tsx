@@ -63,14 +63,14 @@ function RepertoireForm({ onOpenChange, item, knownAxes, isBusy, onSubmit }: Rep
     };
 
     return (
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
                 <DialogTitle>{item ? "Editar repertório" : "Novo repertório"}</DialogTitle>
                 <DialogDescription>Guarde uma citação, obra, dado ou fato para usar nas suas redações.</DialogDescription>
             </DialogHeader>
 
             <div className="flex flex-col gap-4">
-                <fieldset className="flex flex-col gap-2">
+                <fieldset className="flex min-w-0 flex-col gap-2">
                     <legend className="mb-1 text-sm font-medium">Tipo</legend>
                     <div className="flex flex-wrap gap-1.5">
                         {TYPE_ORDER.map((key) => {
@@ -115,7 +115,7 @@ function RepertoireForm({ onOpenChange, item, knownAxes, isBusy, onSubmit }: Rep
                     <Textarea id="rep-usage" value={usage} maxLength={800} rows={3} placeholder="Em que tipo de tema ou argumento funciona e como conectar ao problema." onChange={(event) => setUsage(event.target.value)} />
                 </div>
 
-                <fieldset className="flex flex-col gap-2">
+                <fieldset className="flex min-w-0 flex-col gap-2">
                     <legend className="mb-1 text-sm font-medium">
                         Eixos temáticos <span className="font-normal text-muted-foreground">({axes.length}/{MAX_AXES_PER_ITEM})</span>
                     </legend>

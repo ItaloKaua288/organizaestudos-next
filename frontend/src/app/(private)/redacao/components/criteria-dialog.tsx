@@ -53,7 +53,7 @@ function CriteriaForm({ onOpenChange, criteria, isBusy, onSave }: CriteriaDialog
     };
 
     return (
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
                 <DialogTitle>Critérios de correção</DialogTitle>
                 <DialogDescription>
