@@ -24,6 +24,7 @@ import { reviewDayNumber, todayDayNumberBR } from "@/lib/review-due";
 import { SubjectCalendar, type CalendarReview } from "./components/subject-calendar";
 import { SubjectOverview } from "./components/subject-overview";
 import { SubjectScheduleCard } from "./components/subject-schedule-card";
+import { TopicHistory } from "./components/topic-history";
 import { TopicList } from "./components/topic-list";
 import type { Metadata } from "next";
 
@@ -112,6 +113,8 @@ export default async function DetailMateriaPage({
         const day = current ? reviewDayNumber(current.date) : null;
         return current && day !== null ? [{ date: new Date(current.date).toISOString().slice(0, 10), overdue: day < todayDay }] : [];
     });
+    const countableIds = new Set(countableTopics.map((topic) => topic.id));
+    const studiedCount = (questionStats?.topics ?? []).filter((stat) => stat.lastAnsweredAt && countableIds.has(stat.id)).length;
     const sortedTopics = subject.topics ? [...subject.topics].sort((a, b) => a.order - b.order) : [];
 
     const allReviews: { topicTitle: string; reviewType: string; date: string; concluded: boolean; status: boolean }[] = [];
@@ -253,6 +256,9 @@ export default async function DetailMateriaPage({
                     <Link href="?tab=revisoes" aria-current={tab === 'revisoes' ? "page" : undefined} className={tab === 'revisoes' ? activeTabStyle : inactiveTabStyle}>
                         Revisões <Badge variant="secondary">{allReviews.filter(r => !r.concluded && r.status).length}</Badge>
                     </Link>
+                    <Link href="?tab=historico" aria-current={tab === 'historico' ? "page" : undefined} className={tab === 'historico' ? activeTabStyle : inactiveTabStyle}>
+                        Estudados <Badge variant="secondary">{studiedCount}</Badge>
+                    </Link>
                 </nav>
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
@@ -262,6 +268,8 @@ export default async function DetailMateriaPage({
                             <CreateTopicForm subjectId={subject.id} />
                         </div>
                     )}
+
+                    {tab === 'historico' && <TopicHistory topics={countableTopics} stats={questionStats?.topics ?? []} />}
 
                     {tab === 'notas' && (
                         <div className="animate-in fade-in duration-300 col-span-1 flex flex-col gap-4 md:col-span-3">
