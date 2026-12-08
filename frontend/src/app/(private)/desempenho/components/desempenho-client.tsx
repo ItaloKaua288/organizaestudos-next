@@ -1,7 +1,11 @@
 "use client"
 
 import { createQuestionLogsAction, deleteQuestionLogAction } from "@/actions/questions.actions";
+import { createWrongQuestionAction } from "@/actions/wrongQuestions.actions";
 import { QuestionLogDialog } from "@/components/question-log-dialog";
+import { WrongQuestionDialog } from "@/components/wrong-question-dialog";
+import { WrongQuestionsBoard } from "./wrong-questions-board";
+import type { WrongQuestionInput } from "@/types/wrongQuestion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { QuestionEntryInput, QuestionRecentLog, QuestionStats, QuestionSubjectStat } from "@/types/question";
 import { formatExamDate } from "@/lib/exam-plan";
 import { formatRelativeTime } from "@/lib/relative-time";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, CalendarClock, Flame, History, ListChecks, Minus, Plus, Search, Target, Trash2, TrendingUp } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, CalendarClock, Flame, History, ListChecks, Minus, NotebookPen, Plus, Search, Target, Trash2, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -58,6 +62,10 @@ type DesempenhoClientProps = {
     stats: QuestionStats;
     /** Dia da prova do perfil ativo (AAAA-MM-DD) ou null. */
     examDate: string | null;
+    /** Aba aberta ao entrar (ex.: vindo de um link do painel do assunto). */
+    initialTab?: "resumo" | "materias" | "prova" | "erradas";
+    /** Assunto para filtrar a aba de questões erradas. */
+    initialTopicId?: string;
 };
 
 function Stat({ label, value }: { label: string; value: number }) {
@@ -73,15 +81,17 @@ function Dot({ color }: { color: string }) {
     return <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
 }
 
-export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
+export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId }: DesempenhoClientProps) {
     const router = useRouter();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     const [defaultTopicId, setDefaultTopicId] = useState<string | undefined>(undefined);
+    const [wrongOpen, setWrongOpen] = useState(false);
+    const [wrongTopicId, setWrongTopicId] = useState("");
     const [sort, setSort] = useState<SubjectSort>("weakest");
     const [query, setQuery] = useState("");
-    const [tab, setTab] = useState<"resumo" | "materias" | "prova">("resumo");
+    const [tab, setTab] = useState<"resumo" | "materias" | "prova" | "erradas">(initialTab ?? "resumo");
     const [chartSubjectId, setChartSubjectId] = useState("");
     const [openTopicCharts, setOpenTopicCharts] = useState<Record<string, boolean>>({});
     const [examSize, setExamSize] = useExamSize();
@@ -143,6 +153,31 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
     const openDialog = (topicId?: string) => {
         setDefaultTopicId(topicId);
         setIsDialogOpen(true);
+    };
+
+    const openWrongDialog = (topicId = "") => {
+        setWrongTopicId(topicId);
+        setWrongOpen(true);
+    };
+
+    const handleCreateWrong = async (input: WrongQuestionInput) => {
+        if (isBusy || !wrongTopicId) return;
+        setIsBusy(true);
+        toast.loading("Salvando questão...", { id: "wrong-question" });
+
+        try {
+            const result = await createWrongQuestionAction(wrongTopicId, input);
+            if (result.success) {
+                toast.success("Questão salva! Ela volta na próxima revisão do assunto.", { id: "wrong-question" });
+                setWrongOpen(false);
+            } else {
+                toastError(describeFailure("Não foi possível salvar a questão", result.message), { id: "wrong-question" });
+            }
+        } catch (error) {
+            toastError(describeFailure("Erro ao salvar a questão", error), { id: "wrong-question", retry: () => void handleCreateWrong(input) });
+        } finally {
+            setIsBusy(false);
+        }
     };
 
     const allTopics = stats.subjects.flatMap((subject) =>
@@ -262,8 +297,8 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
         <TargetProvider value={target}>
         <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div role="tablist" aria-label="Seções do desempenho" className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-foreground/4 p-1 text-sm sm:inline-grid sm:w-auto">
-                    {([["resumo", "Resumo"], ["materias", "Matérias e registros"], ["prova", "Prova"]] as const).map(([key, label]) => (
+                <div role="tablist" aria-label="Seções do desempenho" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-foreground/4 p-1 text-sm sm:inline-grid sm:w-auto sm:grid-cols-4">
+                    {([["resumo", "Resumo"], ["materias", "Matérias e registros"], ["prova", "Prova"], ["erradas", "Questões erradas"]] as const).map(([key, label]) => (
                         <button
                             key={key}
                             type="button"
@@ -318,6 +353,9 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                 </Popover>
                 <Button variant={"outline"} size="sm" onClick={() => openDialog()} disabled={isBusy || stats.subjects.length === 0} title="As questões também são registradas ao concluir uma sessão do ciclo">
                     <Plus className="h-4 w-4" /> Registrar questões
+                </Button>
+                <Button variant={"outline"} size="sm" onClick={() => openWrongDialog()} disabled={isBusy || stats.subjects.length === 0} title="Anote uma questão que você errou para rever na próxima revisão do assunto">
+                    <NotebookPen className="h-4 w-4" /> Questão errada
                 </Button>
                 </div>
             </div>
@@ -495,6 +533,17 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                                                         title="Registrar questões deste assunto"
                                                     >
                                                         <Plus className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon-sm"
+                                                        onClick={() => openWrongDialog(topic.id)}
+                                                        disabled={isBusy}
+                                                        aria-label={`Adicionar questão errada de ${topic.title}`}
+                                                        title="Adicionar questão errada deste assunto"
+                                                    >
+                                                        <NotebookPen className="h-4 w-4" />
                                                     </Button>
                                                     <span className={cn("shrink-0 text-sm font-semibold tabular-nums", level.text)}>
                                                         {formatPercent(topic.percent)}
@@ -900,6 +949,12 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                 )}
             </div>
 
+            {tab === "erradas" && (
+                <div role="tabpanel" id="panel-erradas" aria-labelledby="tab-erradas" className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    <WrongQuestionsBoard groups={groups} initialTopicId={initialTopicId} />
+                </div>
+            )}
+
             <QuestionLogDialog
                 open={isDialogOpen}
                 onOpenChange={setIsDialogOpen}
@@ -911,6 +966,15 @@ export function DesempenhoClient({ stats, examDate }: DesempenhoClientProps) {
                 submitLabel="Registrar"
                 isBusy={isBusy}
                 onSubmit={handleCreate}
+            />
+
+            <WrongQuestionDialog
+                open={wrongOpen}
+                onOpenChange={setWrongOpen}
+                question={null}
+                topicPicker={{ groups, value: wrongTopicId, onChange: setWrongTopicId }}
+                isBusy={isBusy}
+                onSubmit={(input) => void handleCreateWrong(input)}
             />
         </section>
         </TargetProvider>

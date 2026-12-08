@@ -20,6 +20,7 @@ import flashcardRoutes from './routes/flashcard.route.js';
 import essayRoutes from './routes/essay.route.js';
 import repertoireRoutes from './routes/repertoire.route.js';
 import essaySkeletonRoutes from './routes/essaySkeleton.route.js';
+import wrongQuestionRoutes from './routes/wrongQuestion.route.js';
 import { attachProfile } from './middleware/profile.js';
 
 
@@ -60,6 +61,7 @@ app.use("/api/flashcards", attachProfile, flashcardRoutes)
 app.use("/api/essays", attachProfile, essayRoutes)
 app.use("/api/repertoires", attachProfile, repertoireRoutes)
 app.use("/api/essay-skeletons", attachProfile, essaySkeletonRoutes)
+app.use("/api/wrong-questions", attachProfile, wrongQuestionRoutes)
 
 if (process.env.VERCEL) {
     await connectDB();

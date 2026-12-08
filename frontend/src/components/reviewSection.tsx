@@ -1,5 +1,6 @@
 "use client";
 
+import { WrongQuestionsBadge } from "@/components/wrong-questions";
 import { recurringIntervals } from "@/lib/review-interval";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { changeReviewStatus, redistributeMonthlyReviewsAction, ReviewPerformance } from "@/actions/review.actions";
@@ -246,6 +247,7 @@ export function ReviewItem({ item, reviewIndex, reviewLimit = null, reviewLoad =
                         <span className="mt-0.5 truncate text-start text-xs text-muted-foreground">
                             {item.subject.title}
                         </span>
+                        {!isConcludedSection && <WrongQuestionsBadge topicId={item.id} />}
                     </div>
                     {/* Deixa claro que a linha inteira abre os detalhes. */}
                     <ChevronRight

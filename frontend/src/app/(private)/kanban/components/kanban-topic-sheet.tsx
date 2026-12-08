@@ -6,6 +6,7 @@ import { deleteAttachAction, openTopicAttachmentAction } from "@/actions/topics.
 import { getQuestionStatsAction } from "@/actions/questions.actions";
 import { CreateNoteDialog } from "@/components/Create-note-dialog";
 import { QuestionLogDialog } from "@/components/question-log-dialog";
+import { WrongQuestionsSection } from "@/components/wrong-questions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadTopicAttachment } from "@/lib/download-attachment";
@@ -79,6 +80,7 @@ function TopicDetail({
     const [questionsOpen, setQuestionsOpen] = useState(false);
     const [noteOpen, setNoteOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
+    const [wrongPending, setWrongPending] = useState(0);
     // Muda ao registrar questões, para o resumo de "Questões" buscar os números de novo.
     const [questionsVersion, setQuestionsVersion] = useState(0);
 
@@ -124,9 +126,10 @@ function TopicDetail({
             </DialogHeader>
 
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-5">
-                <ReviewsSection topic={topic} manage={manage} />
+                <ReviewsSection topic={topic} manage={manage} wrongPending={wrongPending} />
                 <MaterialSection topic={topic} manage={manage} onSubjectPage={onSubjectPage} />
                 <QuestionsSection topicId={topic.id} version={questionsVersion} />
+                <WrongQuestionsSection topicId={topic.id} topicTitle={title} onPendingChange={setWrongPending} />
             </div>
 
             <footer className="flex shrink-0 flex-col gap-3 border-t px-5 py-4">
@@ -284,7 +287,7 @@ function getNextReviewDays(topic: Topic, number: 1 | 2 | 3, performance: ReviewP
 const formatShortDate = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit" });
 
 /** Revisão que vence hoje (ou está atrasada): avalia a dificuldade e conclui ali mesmo. */
-function DueReviewCard({ topic }: { topic: Topic }) {
+function DueReviewCard({ topic, wrongPending }: { topic: Topic; wrongPending: number }) {
     const due = getDueReview(topic);
     const [isSaving, setIsSaving] = useState(false);
     const [finished, setFinished] = useState(false);
@@ -322,6 +325,11 @@ function DueReviewCard({ topic }: { topic: Topic }) {
             <p className="text-sm font-medium">
                 {due.number}ª revisão {when}
             </p>
+            {wrongPending > 0 && (
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                    Antes de avaliar, refaça {wrongPending === 1 ? "a questão errada" : `as ${wrongPending} questões erradas`} deste assunto (em “Questões erradas”, abaixo).
+                </p>
+            )}
             <p className="mt-0.5 text-xs text-muted-foreground">Como foi revisar este assunto?</p>
             <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                 {PERFORMANCE_CHOICES.map((choice) => {
@@ -349,7 +357,7 @@ function DueReviewCard({ topic }: { topic: Topic }) {
     );
 }
 
-function ReviewsSection({ topic, manage }: { topic: Topic; manage: boolean }) {
+function ReviewsSection({ topic, manage, wrongPending }: { topic: Topic; manage: boolean; wrongPending: number }) {
     const [undoing, setUndoing] = useState<number | null>(null);
 
     async function undoReview(number: number) {
@@ -387,7 +395,7 @@ function ReviewsSection({ topic, manage }: { topic: Topic; manage: boolean }) {
         <section>
             <SectionTitle aside={`${done} de 3 feitas`}>Revisões</SectionTitle>
 
-            <DueReviewCard topic={topic} />
+            <DueReviewCard topic={topic} wrongPending={wrongPending} />
 
             <ol className="flex flex-col">
                 {steps.map((step, index) => (

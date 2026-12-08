@@ -3,6 +3,7 @@ import CycleHistory from "../models/cycleHistory.model.js";
 import Note from "../models/note.model.js";
 import Profile from "../models/profile.model.js";
 import QuestionLog from "../models/questionLog.model.js";
+import WrongQuestion from "../models/wrongQuestion.model.js";
 import StudyCycle from "../models/studyCycle.model.js";
 import Subject from "../models/subject.model.js";
 import TimeLine from "../models/timeLine.model.js";
@@ -194,6 +195,7 @@ export const deleteProfile = async (req, res) => {
         await deleteNotesWithAttachments({ subject_id: { $in: subjectIds } });
         await TimeLine.deleteMany({ subject_id: { $in: subjectIds } });
         await QuestionLog.deleteMany({ subject_id: { $in: subjectIds } });
+        await WrongQuestion.deleteMany({ subject_id: { $in: subjectIds } });
         await Topic.deleteMany({ subject_id: { $in: subjectIds } });
         await Subject.deleteMany({ _id: { $in: subjectIds } });
         // Baralhos e cartões de flashcards do perfil.

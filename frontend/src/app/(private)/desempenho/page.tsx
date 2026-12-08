@@ -9,7 +9,13 @@ export const metadata: Metadata = {
     title: "Desempenho",
 };
 
-export default async function DesempenhoPage() {
+const TABS = ["resumo", "materias", "prova", "erradas"] as const;
+type Tab = (typeof TABS)[number];
+
+export default async function DesempenhoPage({ searchParams }: { searchParams: Promise<{ tab?: string; topic?: string }> }) {
+    const { tab, topic } = await searchParams;
+    const initialTab = TABS.find((item) => item === tab) as Tab | undefined;
+
     const [stats, profilesState] = await Promise.all([
         getQuestionStatsAction(),
         // Sem a data da prova a projeção some, mas o resto da página segue funcionando.
@@ -24,7 +30,14 @@ export default async function DesempenhoPage() {
                 description="Seu % de acerto por matéria e por assunto. Os pontos mais fracos aparecem primeiro."
             />
 
-            <DesempenhoClient stats={stats} examDate={activeProfile?.examDate ?? null} />
+            <DesempenhoClient
+                // Muda a chave quando o link traz outra aba/assunto, para a página abrir já no lugar certo.
+                key={`${initialTab ?? ""}-${topic ?? ""}`}
+                stats={stats}
+                examDate={activeProfile?.examDate ?? null}
+                initialTab={initialTab}
+                initialTopicId={topic}
+            />
         </main>
     );
 }

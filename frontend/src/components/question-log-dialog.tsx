@@ -265,7 +265,7 @@ type TopicPickerProps = {
  * Busca por assunto ou matéria (sem diferenciar acentos/maiúsculas) e permite
  * filtrar por matéria. Enter escolhe o primeiro resultado.
  */
-function TopicPicker({ value, onChange, groups, disabled = false }: TopicPickerProps) {
+export function TopicPicker({ value, onChange, groups, disabled = false }: TopicPickerProps) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
     const [subjectId, setSubjectId] = useState<string | null>(null);
