@@ -5,10 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { AdminUser, AdminUserUpdated } from "@/types/admin";
-import { Search } from "lucide-react";
+import { Download, Search } from "lucide-react";
 import { useState } from "react";
 import { ActivityStrip } from "./activity-strip";
-import { count, FilterKey, matchesFilter, matchesQuery, SORT_OPTIONS, SortKey, sortUsers } from "./admin-utils";
+import { count, FilterKey, matchesFilter, matchesQuery, SORT_OPTIONS, SortKey, sortUsers, usersToCsv } from "./admin-utils";
 import { DeleteUserDialog } from "./delete-user-dialog";
 import { EditUserDialog } from "./edit-user-dialog";
 import { UserRow } from "./user-row";
@@ -18,7 +18,10 @@ const FILTERS: { key: FilterKey; label: string }[] = [
     { key: "admins", label: "Administradores" },
     { key: "unverified", label: "Sem verificação" },
     { key: "idle", label: "Sem acesso há mais de 30 dias" },
+    { key: "empty", label: "Sem assuntos" },
 ];
+
+const PAGE_SIZE = 25;
 
 interface AdminClientProps {
     initialUsers: AdminUser[];
@@ -32,6 +35,7 @@ export function AdminClient({ initialUsers, currentUserId }: AdminClientProps) {
     const [query, setQuery] = useState("");
     const [filter, setFilter] = useState<FilterKey>("all");
     const [sort, setSort] = useState<SortKey>("joined");
+    const [limit, setLimit] = useState(PAGE_SIZE);
     const [editing, setEditing] = useState<AdminUser | null>(null);
     const [deleting, setDeleting] = useState<AdminUser | null>(null);
 
@@ -40,21 +44,34 @@ export function AdminClient({ initialUsers, currentUserId }: AdminClientProps) {
         admins: users.filter((user) => matchesFilter(user, "admins", now)).length,
         unverified: users.filter((user) => matchesFilter(user, "unverified", now)).length,
         idle: users.filter((user) => matchesFilter(user, "idle", now)).length,
+        empty: users.filter((user) => matchesFilter(user, "empty", now)).length,
     };
 
     // "Sem verificação" só aparece quando há alguém nessa situação (ou quando o filtro já está ativo).
-    const visibleFilters = FILTERS.filter(({ key }) => key !== "unverified" || counts.unverified > 0 || filter === key);
+    const visibleFilters = FILTERS.filter(({ key }) => ((key !== "unverified" && key !== "empty") || counts[key] > 0 || filter === key));
 
     const visibleUsers = sortUsers(
         users.filter((user) => matchesFilter(user, filter, now) && matchesQuery(user, query)),
         sort
     );
 
+    const shownUsers = visibleUsers.slice(0, limit);
     const isFiltering = filter !== "all" || query.trim().length > 0;
 
     const clearFilters = () => {
         setQuery("");
         setFilter("all");
+        setLimit(PAGE_SIZE);
+    };
+
+    const exportCsv = () => {
+        const blob = new Blob([usersToCsv(visibleUsers)], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "usuarios.csv";
+        link.click();
+        URL.revokeObjectURL(url);
     };
 
     const handleSaved = (updated: AdminUserUpdated) =>
@@ -88,7 +105,10 @@ export function AdminClient({ initialUsers, currentUserId }: AdminClientProps) {
                                 key={key}
                                 type="button"
                                 aria-pressed={active}
-                                onClick={() => setFilter(key)}
+                                onClick={() => {
+                                    setFilter(key);
+                                    setLimit(PAGE_SIZE);
+                                }}
                                 className={cn(
                                     "inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/40",
                                     active
@@ -119,7 +139,10 @@ export function AdminClient({ initialUsers, currentUserId }: AdminClientProps) {
                         <Input
                             type="search"
                             value={query}
-                            onChange={(event) => setQuery(event.target.value)}
+                            onChange={(event) => {
+                                setQuery(event.target.value);
+                                setLimit(PAGE_SIZE);
+                            }}
                             placeholder="Buscar por nome ou e-mail"
                             aria-label="Buscar por nome ou e-mail"
                             autoComplete="off"
@@ -127,8 +150,12 @@ export function AdminClient({ initialUsers, currentUserId }: AdminClientProps) {
                         />
                     </div>
 
-                    <Select value={sort} onValueChange={(value) => value && setSort(value as SortKey)}>
-                        <SelectTrigger aria-label="Ordenar usuários" className="w-full sm:ml-auto sm:w-52">
+                    <Select value={sort} onValueChange={(value) => {
+                            if (!value) return;
+                            setSort(value as SortKey);
+                            setLimit(PAGE_SIZE);
+                        }}>
+                        <SelectTrigger aria-label="Ordenar usuários" className="w-full sm:ml-auto sm:w-56">
                             <SelectValue
                                 render={(value) => (
                                     <span className="truncate">
@@ -147,6 +174,11 @@ export function AdminClient({ initialUsers, currentUserId }: AdminClientProps) {
                             </SelectGroup>
                         </SelectContent>
                     </Select>
+
+                    <Button variant="outline" onClick={exportCsv} disabled={visibleUsers.length === 0} title="Baixar a lista atual em CSV">
+                        <Download aria-hidden />
+                        Exportar
+                    </Button>
                 </div>
 
                 {visibleUsers.length === 0 ? (
@@ -164,7 +196,7 @@ export function AdminClient({ initialUsers, currentUserId }: AdminClientProps) {
                     </div>
                 ) : (
                     <ul className="divide-y divide-border border-y border-border">
-                        {visibleUsers.map((user) => (
+                        {shownUsers.map((user) => (
                             <UserRow
                                 key={user._id}
                                 user={user}
@@ -175,6 +207,14 @@ export function AdminClient({ initialUsers, currentUserId }: AdminClientProps) {
                             />
                         ))}
                     </ul>
+                )}
+
+                {visibleUsers.length > shownUsers.length && (
+                    <div className="flex justify-center">
+                        <Button variant="outline" onClick={() => setLimit((value) => value + PAGE_SIZE)}>
+                            Mostrar mais ({(visibleUsers.length - shownUsers.length).toLocaleString("pt-BR")} restantes)
+                        </Button>
+                    </div>
                 )}
             </section>
 

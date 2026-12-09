@@ -2,7 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { AdminUser } from "@/types/admin";
-import { activityTier, ActivityTier, count } from "./admin-utils";
+import { activityTier, ActivityTier, count, daysSince, formatStudyTime } from "./admin-utils";
 
 const MAX_TICKS = 72;
 
@@ -36,6 +36,16 @@ export function ActivityStrip({ users, now }: { users: AdminUser[]; now: number 
     const ticks = Array.from({ length: Math.ceil(total / groupSize) }, (_, index) =>
         ordered[Math.min(index * groupSize + Math.floor(groupSize / 2), total - 1)]
     );
+
+    const newUsers = users.filter((user) => (daysSince(user.createdAt, now) ?? Infinity) <= 30).length;
+    const concluded = users.reduce((sum, user) => sum + user.concludedTopicsCount, 0);
+    const topics = users.reduce((sum, user) => sum + user.topicsCount, 0);
+    const studyMinutes = users.reduce((sum, user) => sum + (user.totalStudyTime || 0), 0);
+    const stats = [
+        { label: "Novos em 30 dias", value: newUsers.toLocaleString("pt-BR") },
+        { label: "Assuntos concluídos", value: `${concluded.toLocaleString("pt-BR")} de ${topics.toLocaleString("pt-BR")}` },
+        { label: "Tempo de estudo", value: formatStudyTime(studyMinutes) },
+    ];
 
     const recentText =
         totals.recent === 0
@@ -81,6 +91,15 @@ export function ActivityStrip({ users, now }: { users: AdminUser[]; now: number 
                                 : `Cada barra reúne ${groupSize.toLocaleString("pt-BR")} usuários.`}
                         </p>
                     </div>
+
+                    <dl className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-3">
+                        {stats.map((stat) => (
+                            <div key={stat.label}>
+                                <dt className="text-xs text-muted-foreground">{stat.label}</dt>
+                                <dd className="text-lg font-semibold tabular-nums">{stat.value}</dd>
+                            </div>
+                        ))}
+                    </dl>
                 </div>
             )}
         </section>

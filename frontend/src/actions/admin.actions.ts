@@ -1,7 +1,7 @@
 "use server";
 
 import { getAuthHeaders, getBaseUrl } from "@/lib/api.utils";
-import { AdminActionResult, AdminUser, AdminUserInput, AdminUsersState, AdminUserUpdated } from "@/types/admin";
+import { AdminActionResult, AdminUser, AdminUserDetailsState, AdminUserInput, AdminUsersState, AdminUserUpdated } from "@/types/admin";
 import { revalidatePath } from "next/cache";
 
 const MAX_NAME_LENGTH = 60;
@@ -37,6 +37,21 @@ export async function getAdminUsersAction(): Promise<AdminUsersState> {
     } catch (error) {
         console.error("Erro interno ao buscar os usuários:", error);
         return { status: "error", users: [], currentUserId: null };
+    }
+}
+
+/** Perfis, matérias e assuntos de um usuário (carregados ao abrir os detalhes da linha). */
+export async function getAdminUserDetailsAction(id: string): Promise<AdminUserDetailsState> {
+    try {
+        const baseUrl = await getBaseUrl();
+        const headers = await getAuthHeaders();
+        const res = await fetch(`${baseUrl}/users/admin/users/${encodeURIComponent(id)}/details`, { headers, cache: "no-store" });
+        if (!res.ok) return { status: "error", profiles: [] };
+        const data = await res.json();
+        return { status: "ok", profiles: data.profiles ?? [] };
+    } catch (error) {
+        console.error("Erro interno ao buscar os detalhes do usuário:", error);
+        return { status: "error", profiles: [] };
     }
 }
 

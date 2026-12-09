@@ -6,7 +6,13 @@ import { cn } from "@/lib/utils";
 import { AdminUser } from "@/types/admin";
 import { ChevronDown, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { accessText, count, formatDate, formatStudyTime, getInitials } from "./admin-utils";
+import { UserProfiles } from "./user-profiles";
+import { accessText, count, daysSince, formatDate, formatStudyTime, getInitials, relativeDays } from "./admin-utils";
+
+const accessRelative = (value: string, now: number) => {
+    const days = daysSince(value, now);
+    return days === null ? undefined : relativeDays(days).replace(/^./, (letter) => letter.toUpperCase());
+};
 
 interface UserRowProps {
     user: AdminUser;
@@ -24,7 +30,45 @@ export function UserRow({ user, now, isSelf, onEdit, onDelete }: UserRowProps) {
     const hasTopics = user.topicsCount > 0;
     const percent = hasTopics ? (user.concludedTopicsCount / user.topicsCount) * 100 : 0;
     const detailsId = `admin-details-${user._id}`;
-    const subjects = [...user.subjects].sort((a, b) => b.topicsCount - a.topicsCount);
+
+    const accuracy = user.questionsTotal > 0 ? Math.round((user.questionsCorrect / user.questionsTotal) * 100) : null;
+    const details: { label: string; value: string; hint?: string }[] = [
+        {
+            label: "Questões respondidas",
+            value: user.questionsTotal > 0 ? user.questionsTotal.toLocaleString("pt-BR") : "Nenhuma",
+            hint: accuracy !== null ? `${accuracy}% de acerto` : undefined,
+        },
+        {
+            label: "Última questão",
+            value: user.lastQuestionAt ? formatDate(user.lastQuestionAt) : "—",
+            hint: user.lastQuestionAt ? accessRelative(user.lastQuestionAt, now) : undefined,
+        },
+        {
+            label: "Tempo de estudo",
+            value: user.totalStudyTime > 0 ? formatStudyTime(user.totalStudyTime) : "Nenhum registrado",
+        },
+        {
+            label: "Flashcards",
+            value: user.flashcardsCount > 0 ? count(user.flashcardsCount, "cartão", "cartões") : "Nenhum",
+            hint: user.decksCount > 0 ? count(user.decksCount, "baralho", "baralhos") : undefined,
+        },
+        {
+            label: "Redações",
+            value: user.essaysCount > 0 ? user.essaysCount.toLocaleString("pt-BR") : "Nenhuma",
+            hint: user.lastEssayAt ? `Última em ${formatDate(user.lastEssayAt)}` : undefined,
+        },
+        {
+            label: "Questões erradas",
+            value: user.wrongQuestionsTotal > 0 ? user.wrongQuestionsTotal.toLocaleString("pt-BR") : "Nenhuma",
+            hint: user.wrongQuestionsTotal > 0 ? `${user.wrongQuestionsPending.toLocaleString("pt-BR")} pendentes` : undefined,
+        },
+        { label: "Último acesso", value: formatDate(user.lastLogin, true) },
+        { label: "Cadastro", value: formatDate(user.createdAt, true) },
+        {
+            label: "E-mail",
+            value: user.isVerified ? "Verificado" : "Não verificado",
+        },
+    ];
 
     return (
         <li className="relative py-4 transition-colors hover:bg-foreground/4 sm:-mx-3 sm:rounded-xl sm:px-3">
@@ -70,6 +114,7 @@ export function UserRow({ user, now, isSelf, onEdit, onDelete }: UserRowProps) {
                     <p className="text-xs text-muted-foreground">
                         {count(user.subjectsCount, "matéria", "matérias")}, {count(user.attachmentsCount, "anexo", "anexos")},{" "}
                         {count(user.notesCount, "nota", "notas")}
+                        {user.totalStudyTime > 0 && `, ${formatStudyTime(user.totalStudyTime)} de estudo`}
                     </p>
                 </div>
 
@@ -120,35 +165,17 @@ export function UserRow({ user, now, isSelf, onEdit, onDelete }: UserRowProps) {
 
             {expanded && (
                 <div id={detailsId} className="mt-4 space-y-3 rounded-xl bg-foreground/5 p-4 text-sm">
-                    <p className="text-muted-foreground">
-                        {count(user.profilesCount, "perfil de estudo", "perfis de estudo")}.{" "}
-                        {user.totalStudyTime > 0
-                            ? `${formatStudyTime(user.totalStudyTime)} de estudo registrados.`
-                            : "Nenhum tempo de estudo registrado."}
-                    </p>
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+                        {details.map((item) => (
+                            <div key={item.label} className="min-w-0">
+                                <dt className="text-xs text-muted-foreground">{item.label}</dt>
+                                <dd className="font-medium wrap-anywhere">{item.value}</dd>
+                                {item.hint && <dd className="text-xs text-muted-foreground">{item.hint}</dd>}
+                            </div>
+                        ))}
+                    </dl>
 
-                    {subjects.length === 0 ? (
-                        <p className="text-muted-foreground">Ainda não cadastrou matérias.</p>
-                    ) : (
-                        <ul className="grid gap-x-8 gap-y-1.5 sm:grid-cols-2">
-                            {subjects.map((subject) => (
-                                <li key={subject._id} className="flex items-center gap-2">
-                                    <span
-                                        aria-hidden
-                                        className="size-2.5 shrink-0 rounded-full ring-1 ring-foreground/15"
-                                        style={{ backgroundColor: subject.color }}
-                                    />
-                                    <span className={cn("min-w-0 flex-1 truncate", !subject.active && "text-muted-foreground")}>
-                                        {subject.title}
-                                    </span>
-                                    {!subject.active && <span className="text-xs text-muted-foreground">desativada</span>}
-                                    <span className="text-xs text-muted-foreground tabular-nums">
-                                        {count(subject.topicsCount, "assunto", "assuntos")}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                    <UserProfiles userId={user._id} />
                 </div>
             )}
         </li>

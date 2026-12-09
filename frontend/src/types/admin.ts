@@ -7,6 +7,13 @@ export interface AdminSubject {
     topicsCount: number;
 }
 
+export interface AdminProfile {
+    _id: string;
+    name: string;
+    /** Dia da prova (ISO) ou null quando ainda não informado. */
+    examDate: string | null;
+}
+
 export interface AdminUser {
     _id: string;
     name: string;
@@ -18,12 +25,39 @@ export interface AdminUser {
     /** Tempo de estudo registrado, em minutos. */
     totalStudyTime: number;
     profilesCount: number;
+    profiles: AdminProfile[];
+    questionsTotal: number;
+    questionsCorrect: number;
+    lastQuestionAt: string | null;
+    flashcardsCount: number;
+    decksCount: number;
+    essaysCount: number;
+    lastEssayAt: string | null;
+    wrongQuestionsTotal: number;
+    wrongQuestionsPending: number;
     subjectsCount: number;
     topicsCount: number;
     concludedTopicsCount: number;
     attachmentsCount: number;
     notesCount: number;
     subjects: AdminSubject[];
+}
+
+export interface AdminTopic {
+    _id: string;
+    title: string;
+    status: string;
+    /** Preenchido nos subassuntos (aponta para o assunto principal). */
+    parentId: string | null;
+}
+
+export interface AdminProfileDetails extends AdminProfile {
+    subjects: (Omit<AdminSubject, "topicsCount"> & { topics: AdminTopic[] })[];
+}
+
+export interface AdminUserDetailsState {
+    status: "ok" | "error";
+    profiles: AdminProfileDetails[];
 }
 
 export interface AdminUsersState {

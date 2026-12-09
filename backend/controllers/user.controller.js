@@ -192,7 +192,7 @@ export const getAllUsersAdmin = async (req, res) => {
 
         // Só os campos que a tela de Admin usa: nunca devolve o hash da senha nem tokens internos.
         // Os totais saem de agregações (uma consulta por coleção) em vez de uma busca por usuário.
-        const [users, subjects, topicRows, profileRows, noteRows] = await Promise.all([
+        const [users, subjects, topicRows, profiles, noteRows, questionRows, flashcardRows, deckRows, essayRows, wrongRows] = await Promise.all([
             User.find().select("name email isAdmin isVerified createdAt lastLogin totalStudyTime").sort({ createdAt: -1 }).lean(),
             Subject.find().select("title color active user_id").lean(),
             Topic.aggregate([
@@ -205,12 +205,45 @@ export const getAllUsersAdmin = async (req, res) => {
                     },
                 },
             ]),
-            Profile.aggregate([{ $group: { _id: "$user_id", count: { $sum: 1 } } }]),
+            Profile.find().select("name examDate user_id").sort({ createdAt: 1 }).lean(),
             Note.aggregate([{ $group: { _id: "$user_id", count: { $sum: 1 } } }]),
+            QuestionLog.aggregate([
+                {
+                    $group: {
+                        _id: "$user_id",
+                        total: { $sum: "$total" },
+                        correct: { $sum: "$correct" },
+                        lastAt: { $max: "$answeredAt" },
+                    },
+                },
+            ]),
+            Flashcard.aggregate([{ $group: { _id: "$user_id", count: { $sum: 1 } } }]),
+            Deck.aggregate([{ $group: { _id: "$user_id", count: { $sum: 1 } } }]),
+            Essay.aggregate([{ $group: { _id: "$user_id", count: { $sum: 1 }, lastAt: { $max: "$writtenAt" } } }]),
+            WrongQuestion.aggregate([
+                {
+                    $group: {
+                        _id: "$user_id",
+                        total: { $sum: 1 },
+                        pending: { $sum: { $cond: ["$resolved", 0, 1] } },
+                    },
+                },
+            ]),
         ]);
 
         const topicsBySubject = new Map(topicRows.map((row) => [String(row._id), row]));
-        const profilesByUser = new Map(profileRows.map((row) => [String(row._id), row.count]));
+        const profilesByUser = new Map();
+        for (const profile of profiles) {
+            const key = String(profile.user_id);
+            if (!profilesByUser.has(key)) profilesByUser.set(key, []);
+            profilesByUser.get(key).push({ _id: profile._id, name: profile.name, examDate: profile.examDate ?? null });
+        }
+        const byUser = (rows) => new Map(rows.map((row) => [String(row._id), row]));
+        const questionsByUser = byUser(questionRows);
+        const flashcardsByUser = byUser(flashcardRows);
+        const decksByUser = byUser(deckRows);
+        const essaysByUser = byUser(essayRows);
+        const wrongByUser = byUser(wrongRows);
         const notesByUser = new Map(noteRows.map((row) => [String(row._id), row.count]));
 
         const subjectsByUser = new Map();
@@ -242,7 +275,17 @@ export const getAllUsersAdmin = async (req, res) => {
 
             return {
                 ...user,
-                profilesCount: profilesByUser.get(String(user._id)) ?? 0,
+                profilesCount: (profilesByUser.get(String(user._id)) ?? []).length,
+                profiles: profilesByUser.get(String(user._id)) ?? [],
+                questionsTotal: questionsByUser.get(String(user._id))?.total ?? 0,
+                questionsCorrect: questionsByUser.get(String(user._id))?.correct ?? 0,
+                lastQuestionAt: questionsByUser.get(String(user._id))?.lastAt ?? null,
+                flashcardsCount: flashcardsByUser.get(String(user._id))?.count ?? 0,
+                decksCount: decksByUser.get(String(user._id))?.count ?? 0,
+                essaysCount: essaysByUser.get(String(user._id))?.count ?? 0,
+                lastEssayAt: essaysByUser.get(String(user._id))?.lastAt ?? null,
+                wrongQuestionsTotal: wrongByUser.get(String(user._id))?.total ?? 0,
+                wrongQuestionsPending: wrongByUser.get(String(user._id))?.pending ?? 0,
                 subjectsCount: userSubjects.length,
                 topicsCount,
                 concludedTopicsCount,
@@ -255,6 +298,76 @@ export const getAllUsersAdmin = async (req, res) => {
         res.status(200).json({ success: true, users: usersWithStats });
     } catch (error) {
         console.log("error in getAllUsersAdmin ", error);
+        res.status(500).json({ success: false, message: "Server error" });
+    }
+}
+
+// Perfis do usuário com matérias e assuntos (carregado só quando o admin abre os detalhes).
+export const getUserDetailsAdmin = async (req, res) => {
+    const { id } = req.params;
+
+    try {
+        const requester = await User.findById(req.userId).select("isAdmin");
+        if (!requester || !requester.isAdmin) {
+            return res.status(403).json({ success: false, message: "Acesso negado. Apenas administradores." });
+        }
+        if (!mongoose.isValidObjectId(id)) {
+            return res.status(404).json({ success: false, message: "Usuário não encontrado." });
+        }
+
+        const [profiles, subjects] = await Promise.all([
+            Profile.find({ user_id: id }).select("name examDate").sort({ createdAt: 1 }).lean(),
+            Subject.find({ user_id: id }).select("title color active profile_id order createdAt").lean(),
+        ]);
+        const topics = await Topic.find({ subject_id: { $in: subjects.map((subject) => subject._id) } })
+            .select("title status subject_id parent_id order")
+            .sort({ order: 1, _id: 1 })
+            .lean();
+
+        const topicsBySubject = new Map();
+        for (const topic of topics) {
+            const key = String(topic.subject_id);
+            if (!topicsBySubject.has(key)) topicsBySubject.set(key, []);
+            topicsBySubject.get(key).push({
+                _id: topic._id,
+                title: topic.title,
+                status: topic.status,
+                parentId: topic.parent_id ?? null,
+            });
+        }
+
+        // Matérias manualmente ordenadas primeiro; as demais por data de criação.
+        const sortedSubjects = [...subjects].sort((a, b) => {
+            const oa = a.order ?? Infinity;
+            const ob = b.order ?? Infinity;
+            return oa !== ob ? oa - ob : new Date(a.createdAt) - new Date(b.createdAt);
+        });
+
+        const groups = profiles.map((profile) => ({ _id: profile._id, name: profile.name, examDate: profile.examDate ?? null, subjects: [] }));
+        const byProfile = new Map(groups.map((group) => [String(group._id), group]));
+        let orphans = null;
+        for (const subject of sortedSubjects) {
+            const entry = {
+                _id: subject._id,
+                title: subject.title,
+                color: subject.color,
+                active: subject.active !== false,
+                topics: topicsBySubject.get(String(subject._id)) ?? [],
+            };
+            const group = subject.profile_id ? byProfile.get(String(subject.profile_id)) : null;
+            if (group) {
+                group.subjects.push(entry);
+            } else {
+                // Matéria antiga, ainda sem perfil.
+                orphans ??= { _id: "sem-perfil", name: "Sem perfil", examDate: null, subjects: [] };
+                orphans.subjects.push(entry);
+            }
+        }
+        if (orphans) groups.push(orphans);
+
+        res.status(200).json({ success: true, profiles: groups });
+    } catch (error) {
+        console.log("error in getUserDetailsAdmin ", error);
         res.status(500).json({ success: false, message: "Server error" });
     }
 }

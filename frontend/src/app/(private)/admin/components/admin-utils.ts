@@ -2,8 +2,8 @@ import { AdminUser } from "@/types/admin";
 
 export const TIMEZONE = "America/Sao_Paulo";
 
-export type FilterKey = "all" | "admins" | "unverified" | "idle";
-export type SortKey = "joined" | "access" | "topics" | "name";
+export type FilterKey = "all" | "admins" | "unverified" | "idle" | "empty";
+export type SortKey = "joined" | "access" | "topics" | "study" | "name";
 /** Faixa de recência do último acesso: até 7 dias, de 8 a 30 dias, ou mais que isso (ou nunca). */
 export type ActivityTier = "recent" | "mid" | "idle";
 
@@ -11,6 +11,7 @@ export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
     { value: "joined", label: "Cadastro mais recente" },
     { value: "access", label: "Acesso mais recente" },
     { value: "topics", label: "Mais assuntos" },
+    { value: "study", label: "Mais tempo de estudo" },
     { value: "name", label: "Nome (A a Z)" },
 ];
 
@@ -104,6 +105,8 @@ export function matchesFilter(user: AdminUser, filter: FilterKey, now: number): 
             return !user.isVerified;
         case "idle":
             return activityTier(user.lastLogin, now) === "idle";
+        case "empty":
+            return user.topicsCount === 0;
         default:
             return true;
     }
@@ -121,9 +124,37 @@ export function sortUsers(users: AdminUser[], sort: SortKey): AdminUser[] {
             return list.sort((a, b) => time(b.lastLogin) - time(a.lastLogin));
         case "topics":
             return list.sort((a, b) => b.topicsCount - a.topicsCount || a.name.localeCompare(b.name, "pt-BR"));
+        case "study":
+            return list.sort((a, b) => b.totalStudyTime - a.totalStudyTime || a.name.localeCompare(b.name, "pt-BR"));
         case "name":
             return list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }));
         default:
             return list.sort((a, b) => time(b.createdAt) - time(a.createdAt));
     }
+}
+
+const csvCell = (value: string | number | boolean) => {
+    const text = String(value);
+    // Aspas duplicadas e prefixo contra fórmulas ao abrir no Excel.
+    const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+    return /[",;\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+/** Planilha (CSV) com os usuários da lista atual. */
+export function usersToCsv(users: AdminUser[]): string {
+    const header = ["Nome", "E-mail", "Admin", "Verificado", "Cadastro", "Último acesso", "Matérias", "Assuntos", "Concluídos", "Minutos de estudo"];
+    const rows = users.map((user) => [
+        user.name,
+        user.email,
+        user.isAdmin ? "sim" : "não",
+        user.isVerified ? "sim" : "não",
+        formatDate(user.createdAt),
+        formatDate(user.lastLogin),
+        user.subjectsCount,
+        user.topicsCount,
+        user.concludedTopicsCount,
+        Math.round(user.totalStudyTime || 0),
+    ]);
+    // BOM para o Excel reconhecer os acentos.
+    return "\ufeff" + [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
 }
