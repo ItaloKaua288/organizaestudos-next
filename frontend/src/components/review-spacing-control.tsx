@@ -44,11 +44,22 @@ const preview = (value: ReviewSpacing) => {
 };
 
 /** Botão + janela para escolher o quanto a 3ª revisão (que se repete) se espaça: curto, padrão ou longo. */
-export function ReviewSpacingControl({ profileId, spacing, custom }: { profileId: string; spacing: ReviewSpacing; custom: CustomIntervals | null }) {
+export function ReviewSpacingControl({
+    profileId,
+    spacing,
+    custom,
+    boost,
+}: {
+    profileId: string;
+    spacing: ReviewSpacing;
+    custom: CustomIntervals | null;
+    boost: boolean;
+}) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState<ReviewSpacing>(spacing);
     const [days, setDays] = useState<Record<keyof CustomIntervals, string>>(() => toText(custom ?? DEFAULT_CUSTOM));
+    const [boostValue, setBoostValue] = useState(boost);
     const [isBusy, setIsBusy] = useState(false);
 
     const customValues = {
@@ -63,6 +74,7 @@ export function ReviewSpacingControl({ profileId, spacing, custom }: { profileId
         if (isBusy) return;
         if (next) {
             setValue(spacing);
+            setBoostValue(boost);
             setDays(toText(custom ?? DEFAULT_CUSTOM));
         }
         setOpen(next);
@@ -71,7 +83,7 @@ export function ReviewSpacingControl({ profileId, spacing, custom }: { profileId
     const save = async () => {
         if (isBusy) return;
         if (customError) return;
-        if (value === spacing && (value !== "personalizado" || sameIntervals(custom, customValues))) {
+        if (value === spacing && boostValue === boost && (value !== "personalizado" || sameIntervals(custom, customValues))) {
             setOpen(false);
             return;
         }
@@ -79,7 +91,7 @@ export function ReviewSpacingControl({ profileId, spacing, custom }: { profileId
         toast.loading("Salvando espaçamento...", { id: TOAST_ID });
 
         try {
-            const result = await updateProfileReviewSpacingAction(profileId, value, value === "personalizado" ? customValues : undefined);
+            const result = await updateProfileReviewSpacingAction(profileId, value, value === "personalizado" ? customValues : undefined, boostValue);
             if (!result.success) {
                 toast.error(result.message, { id: TOAST_ID });
                 return;
@@ -160,6 +172,22 @@ export function ReviewSpacingControl({ profileId, spacing, custom }: { profileId
                             </p>
                         </div>
                     )}
+
+                    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3.5 py-3">
+                        <input
+                            type="checkbox"
+                            checked={boostValue}
+                            disabled={isBusy}
+                            onChange={(event) => setBoostValue(event.target.checked)}
+                            className="mt-1 size-4 shrink-0 accent-primary"
+                        />
+                        <span className="flex flex-col gap-0.5">
+                            <span className="font-medium">Assuntos prioritários voltam mais cedo</span>
+                            <span className="text-sm text-muted-foreground">
+                                Importante usa 80% do intervalo e Crítico usa 60%. Não vale no modo personalizado, onde os dias são os que você definiu.
+                            </span>
+                        </span>
+                    </label>
 
                     <DialogFooter>
                         <Button type="button" onClick={() => void save()} disabled={isBusy || customError !== null}>

@@ -71,7 +71,7 @@ const loadPendingCounts = async ({ userId, profileId, skipTopicId, skipKeys }) =
  * @param {*} options.topicId  assunto que está sendo reagendado (as datas dele em `skipKeys` não contam)
  * @param {string[]} options.skipKeys  quais datas do assunto serão substituídas (ex.: ["review1", "review2"])
  */
-export const createReviewPlanner = async ({ userId, profileId, topicId, skipKeys = [] }) => {
+export const createReviewPlanner = async ({ userId, profileId, topicId, skipKeys = [], bypassLimit = false }) => {
     const limit = await getReviewDailyLimit(userId, profileId);
     const counts = limit ? await loadPendingCounts({ userId, profileId, skipTopicId: topicId, skipKeys }) : null;
 
@@ -90,11 +90,17 @@ export const createReviewPlanner = async ({ userId, profileId, topicId, skipKeys
         },
 
         // `notBefore` mantém a ordem das revisões (a 2ª nunca antes da 1ª, etc.).
+        // `bypassLimit` (assunto crítico): a revisão fica no dia ideal mesmo com o dia cheio.
         place: (idealDate, notBefore = null) => {
             const startMs = Math.max(idealDate.getTime(), notBefore ? notBefore.getTime() : 0);
             const start = new Date(startMs);
 
             if (!counts) return start;
+
+            if (bypassLimit) {
+                add(start);
+                return start;
+            }
 
             for (let offset = 0; offset <= MAX_SHIFT_DAYS; offset++) {
                 const candidate = new Date(startMs + offset * DAY_MS);

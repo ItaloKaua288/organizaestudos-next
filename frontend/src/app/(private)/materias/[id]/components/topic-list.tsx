@@ -15,8 +15,9 @@ import { cn } from "@/lib/utils";
 import { QuestionEntryInput, QuestionTopicDailyPoint } from "@/types/question";
 import { Subject } from "@/types/subject";
 import { Topic, TopicStatus } from "@/types/topic";
+import { isPrioritized } from "@/lib/topic-priority";
 import { DndContext } from "@dnd-kit/core";
-import { History, Search, X } from "lucide-react";
+import { Flag, History, Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
@@ -47,6 +48,7 @@ export function TopicList({ sortedTopics, subject, performance, topicDaily }: To
 
     const [query, setQuery] = useState("");
     const [status, setStatus] = useState<StatusFilter>("ALL");
+    const [onlyPriority, setOnlyPriority] = useState(false);
     const [questionTopicId, setQuestionTopicId] = useState<string | null>(null);
     const [noteTopic, setNoteTopic] = useState<Topic | null>(null);
     const [isBusy, setIsBusy] = useState(false);
@@ -79,13 +81,15 @@ export function TopicList({ sortedTopics, subject, performance, topicDaily }: To
     );
 
     const needle = normalizeText(query);
-    const filtering = needle !== "" || status !== "ALL";
+    const filtering = needle !== "" || status !== "ALL" || onlyPriority;
+    const priorityCount = useMemo(() => leafTopics.filter((topic) => isPrioritized(topic.priority)).length, [leafTopics]);
 
     // Com filtro: mostra só os assuntos que batem; a pasta aparece quando algum subassunto dela bate.
     const visibleIds = useMemo(() => {
         if (!filtering) return null;
         const matches = (topic: Topic) => {
             if (status !== "ALL" && topic.status !== status) return false;
+            if (onlyPriority && !isPrioritized(topic.priority)) return false;
             if (needle === "") return true;
             return normalizeText(topic.title).includes(needle) || (!!topic.parentTitle && normalizeText(topic.parentTitle).includes(needle));
         };
@@ -96,7 +100,7 @@ export function TopicList({ sortedTopics, subject, performance, topicDaily }: To
             if (topic.parentId) ids.add(topic.parentId);
         }
         return ids;
-    }, [filtering, leafTopics, needle, status]);
+    }, [filtering, leafTopics, needle, status, onlyPriority]);
 
     const matchCount = visibleIds ? leafTopics.filter((topic) => visibleIds.has(topic.id)).length : leafTopics.length;
 
@@ -164,10 +168,23 @@ export function TopicList({ sortedTopics, subject, performance, topicDaily }: To
                                 {filter.label} <span className="tabular-nums opacity-70">{counts[filter.key]}</span>
                             </button>
                         ))}
+                        {(priorityCount > 0 || onlyPriority) && (
+                            <button
+                                type="button"
+                                aria-pressed={onlyPriority}
+                                onClick={() => setOnlyPriority((value) => !value)}
+                                className={cn(
+                                    "flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
+                                    onlyPriority ? "bg-primary text-primary-foreground" : "bg-foreground/6 hover:bg-foreground/12",
+                                )}
+                            >
+                                <Flag aria-hidden className="size-3.5" /> Prioritários <span className="tabular-nums opacity-70">{priorityCount}</span>
+                            </button>
+                        )}
                         {filtering && (
                             <button
                                 type="button"
-                                onClick={() => { setQuery(""); setStatus("ALL"); }}
+                                onClick={() => { setQuery(""); setStatus("ALL"); setOnlyPriority(false); }}
                                 className="ml-auto flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                             >
                                 <X className="size-3.5" aria-hidden /> Limpar filtros

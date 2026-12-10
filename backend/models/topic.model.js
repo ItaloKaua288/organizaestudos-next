@@ -78,6 +78,13 @@ const topicSchema = new mongoose.Schema({
     link: {
         type: String,
         default: null
+    },
+    // Ênfase do assunto: NORMAL (padrão), IMPORTANTE ou CRITICO. Assuntos com ênfase voltam em
+    // intervalos menores na 3ª revisão (se o perfil deixar) e o crítico não é empurrado pelo limite diário.
+    priority: {
+        type: String,
+        enum: ["NORMAL", "IMPORTANTE", "CRITICO"],
+        default: "NORMAL"
     }
 }, { timestamps: true })
 

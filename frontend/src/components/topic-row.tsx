@@ -7,6 +7,7 @@ import { Field, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PriorityMark } from "@/components/topic-priority";
 import { Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Download, Ellipsis, FileText, Folder, FolderOpen, GripVertical, Link as LinkLucide, ListChecks, Paperclip, PencilLine, Plus, StickyNote, Trash2 } from "lucide-react";
 
 import { useCallback, useState, type ReactNode } from "react";
@@ -443,6 +444,7 @@ export function TopicRow({
                         >
                             {topic.title}
                         </button>
+                        <PriorityMark priority={topic.priority} />
 
                         {hasAttachments && (
                             <button

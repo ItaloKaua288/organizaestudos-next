@@ -21,6 +21,8 @@ export interface Profile {
     reviewSpacing?: ReviewSpacing;
     /** Dias de cada avaliação no modo personalizado (ou null). */
     reviewCustomIntervals?: CustomIntervals | null;
+    /** Assuntos importantes/críticos voltam em intervalos menores (padrão: ligado). */
+    reviewPriorityBoost?: boolean;
 }
 
 export interface ProfilesState {

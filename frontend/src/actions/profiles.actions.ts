@@ -46,10 +46,10 @@ export async function getProfilesAction(): Promise<ProfilesState> {
 }
 
 /** Modo de espaçamento da 3ª revisão do perfil ativo (padrão quando não há perfil). */
-export async function getActiveReviewSpacing(): Promise<{ spacing: ReviewSpacing; custom: CustomIntervals | null }> {
+export async function getActiveReviewSpacing(): Promise<{ spacing: ReviewSpacing; custom: CustomIntervals | null; boost: boolean }> {
     const { profiles, activeProfileId } = await getProfilesAction();
     const active = profiles.find((profile) => profile.id === activeProfileId);
-    return { spacing: active?.reviewSpacing ?? "padrao", custom: active?.reviewCustomIntervals ?? null };
+    return { spacing: active?.reviewSpacing ?? "padrao", custom: active?.reviewCustomIntervals ?? null, boost: active?.reviewPriorityBoost !== false };
 }
 
 export async function switchProfileAction(profileId: string): Promise<ProfileActionResult> {
@@ -192,7 +192,8 @@ export async function updateProfileReviewLimitAction(profileId: string, limit: n
 export async function updateProfileReviewSpacingAction(
     profileId: string,
     spacing: ReviewSpacing,
-    custom?: CustomIntervals
+    custom?: CustomIntervals,
+    boost?: boolean
 ): Promise<ProfileActionResult> {
     try {
         if (!profileId) return { success: false, message: "Perfil inválido." };
@@ -208,7 +209,11 @@ export async function updateProfileReviewSpacingAction(
         const res = await fetch(`${baseUrl}/profiles/${profileId}`, {
             method: "PUT",
             headers,
-            body: JSON.stringify({ reviewSpacing: spacing, ...(spacing === "personalizado" ? { reviewCustomIntervals: custom } : {}) }),
+            body: JSON.stringify({
+                reviewSpacing: spacing,
+                ...(spacing === "personalizado" ? { reviewCustomIntervals: custom } : {}),
+                ...(boost !== undefined ? { reviewPriorityBoost: boost } : {}),
+            }),
         });
         const data = await res.json().catch(() => ({}));
 

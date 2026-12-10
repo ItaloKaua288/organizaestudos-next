@@ -1,5 +1,6 @@
 "use client";
 
+import { PriorityMark } from "@/components/topic-priority";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Topic, TopicStatus } from "@/types/topic";
@@ -52,6 +53,7 @@ export function KanbanCardContent({ topic, overlay = false, onMove, onOpen }: Ka
             />
 
             <div className="flex min-h-6 items-center gap-1">
+                <PriorityMark priority={topic.priority} />
                 <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={context}>
                     {context}
                 </p>

@@ -47,6 +47,11 @@ const profileSchema = new mongoose.Schema({
         BOM: { type: Number, min: 1, max: 60 },
         FACIL: { type: Number, min: 1, max: 60 }
     },
+    // Quando true (padrão), assuntos importantes/críticos voltam em intervalos menores na 3ª revisão.
+    reviewPriorityBoost: {
+        type: Boolean,
+        default: true
+    },
     // Critérios de correção das redações deste perfil (nome e nota máxima). Vazio = critérios padrão (Enem).
     essayCriteria: {
         type: [{

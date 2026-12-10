@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { getReviewDueDays, type ReviewIndex } from "@/lib/review-buckets";
 import { buildReviewLoad } from "@/lib/review-limit";
 import { cn } from "@/lib/utils";
+import { isPrioritized, priorityRank } from "@/lib/topic-priority";
 import type { Topic } from "@/types/topic";
-import { CheckCircle2, Clock, Search, X } from "lucide-react";
+import { CheckCircle2, Clock, Flag, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ReviewOverview } from "./review-overview";
 
@@ -34,6 +35,7 @@ type RevisoesClientProps = {
 export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
     const [filter, setFilter] = useState<Filter>("all");
     const [query, setQuery] = useState("");
+    const [onlyPriority, setOnlyPriority] = useState(false);
 
     const reviewLoad = useMemo(() => buildReviewLoad(topics), [topics]);
 
@@ -47,11 +49,13 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
                 const aLate = aDate < now;
                 const bLate = bDate < now;
                 if (aLate !== bLate) return aLate ? -1 : 1;
-                return aDate.getTime() - bDate.getTime();
+                // No mesmo dia, os assuntos com mais ênfase vêm primeiro.
+                return aDate.getTime() - bDate.getTime() || priorityRank(b.priority) - priorityRank(a.priority);
             });
 
         const needle = normalize(query);
-        const searched = needle ? topics.filter((topic) => normalize(`${topic.title} ${topic.subject.title}`).includes(needle)) : topics;
+        const byQuery = needle ? topics.filter((topic) => normalize(`${topic.title} ${topic.subject.title}`).includes(needle)) : topics;
+        const searched = onlyPriority ? byQuery.filter((topic) => isPrioritized(topic.priority)) : byQuery;
 
         const pick = (index: ReviewIndex, key: "first" | "second" | "third") =>
             sortReviews(
@@ -65,7 +69,9 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
             third: pick(3, "third"),
             concluded: searched.filter((topic) => topic.reviews.first.concluded || topic.reviews.second.concluded || topic.reviews.third.concluded),
         };
-    }, [topics, filter, query]);
+    }, [topics, filter, query, onlyPriority]);
+
+    const priorityCount = useMemo(() => topics.filter((topic) => isPrioritized(topic.priority)).length, [topics]);
 
     // Quantas revisões cada filtro mostra (somando as 3 listas), para o número aparecer no botão.
     const counts = useMemo(() => {
@@ -83,7 +89,7 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
         return result;
     }, [topics]);
 
-    const filtering = filter !== "all" || normalize(query) !== "";
+    const filtering = filter !== "all" || normalize(query) !== "" || onlyPriority;
     const visibleCount = sections.first.length + sections.second.length + sections.third.length;
 
     return (
@@ -121,8 +127,14 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
                     />
                 </div>
 
+                {(priorityCount > 0 || onlyPriority) && (
+                    <Button type="button" variant={onlyPriority ? "default" : "outline"} size="sm" aria-pressed={onlyPriority} onClick={() => setOnlyPriority((value) => !value)}>
+                        <Flag className="h-4 w-4" /> Prioritários <span className="tabular-nums opacity-70">{priorityCount}</span>
+                    </Button>
+                )}
+
                 {filtering && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => { setFilter("all"); setQuery(""); }}>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => { setFilter("all"); setQuery(""); setOnlyPriority(false); }}>
                         <X className="h-4 w-4" /> Limpar
                     </Button>
                 )}
@@ -134,17 +146,17 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
 
             {/* A chave faz as seções voltarem ao tamanho inicial quando o filtro muda. */}
             {(!filtering || sections.first.length > 0) && (
-                <ReviewSection key={`1-${filter}-${query}`} title="1° Revisão" reviewIndex={1} icon={<Clock size={20} />} topics={sections.first} reviewLimit={reviewLimit} reviewLoad={reviewLoad} groupByDue pageSize={8} />
+                <ReviewSection key={`1-${filter}-${query}-${onlyPriority}`} title="1° Revisão" reviewIndex={1} icon={<Clock size={20} />} topics={sections.first} reviewLimit={reviewLimit} reviewLoad={reviewLoad} groupByDue pageSize={8} />
             )}
             {(!filtering || sections.second.length > 0) && (
-                <ReviewSection key={`2-${filter}-${query}`} title="2° Revisão" reviewIndex={2} icon={<Clock size={20} />} topics={sections.second} reviewLimit={reviewLimit} reviewLoad={reviewLoad} groupByDue pageSize={8} />
+                <ReviewSection key={`2-${filter}-${query}-${onlyPriority}`} title="2° Revisão" reviewIndex={2} icon={<Clock size={20} />} topics={sections.second} reviewLimit={reviewLimit} reviewLoad={reviewLoad} groupByDue pageSize={8} />
             )}
             {(!filtering || sections.third.length > 0) && (
-                <ReviewSection key={`3-${filter}-${query}`} title="3° Revisão" reviewIndex={3} icon={<Clock size={20} />} topics={sections.third} reviewLimit={reviewLimit} reviewLoad={reviewLoad} groupByDue pageSize={8} />
+                <ReviewSection key={`3-${filter}-${query}-${onlyPriority}`} title="3° Revisão" reviewIndex={3} icon={<Clock size={20} />} topics={sections.third} reviewLimit={reviewLimit} reviewLoad={reviewLoad} groupByDue pageSize={8} />
             )}
             {filter === "all" && (
                 <ReviewSection
-                    key={`done-${query}`}
+                    key={`done-${query}-${onlyPriority}`}
                     title="Concluído"
                     icon={<CheckCircle2 size={20} className="text-primary" />}
                     topics={sections.concluded}

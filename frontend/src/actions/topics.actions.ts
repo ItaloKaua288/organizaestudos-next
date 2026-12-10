@@ -5,7 +5,7 @@ import { getActiveReviewSpacing } from "./profiles.actions";
 import { fixEncoding } from "@/lib/text";
 import { markContainers, sortTopicsHierarchically, TOPIC_TITLE_SEPARATOR, withoutContainers } from "@/lib/topic-tree";
 import { TopicsApiResponse } from "@/types/apiResponse";
-import { Topic, TopicStatus } from "@/types/topic";
+import { Topic, TopicPriority, TopicStatus } from "@/types/topic";
 import { revalidatePath, updateTag } from "next/cache";
 import z from "zod";
 
@@ -65,7 +65,7 @@ export async function getTopicsAction(options?: { rawTitles?: boolean; includeCo
         const data: TopicsApiResponse = await res.json();
 
         const titleById = new Map(data.topics.map((topic) => [topic._id, topic.title]));
-        const { spacing: reviewSpacing, custom: reviewCustom } = await getActiveReviewSpacing();
+        const { spacing: reviewSpacing, custom: reviewCustom, boost: reviewBoost } = await getActiveReviewSpacing();
 
         const topics: Topic[] = data.topics.map((topic) => {
             const parentId = topic.parent_id && titleById.has(topic.parent_id) ? topic.parent_id : null;
@@ -92,6 +92,8 @@ export async function getTopicsAction(options?: { rawTitles?: boolean; includeCo
                 reviewInterval: topic.review3_interval ?? 30,
                 reviewSpacing,
                 reviewCustom,
+                reviewBoost,
+                priority: topic.priority ?? "NORMAL",
                 attachments: topic.attachments.map(attachment => ({
                     ...attachment,
                     name: fixEncoding(attachment.name),
@@ -595,6 +597,42 @@ export async function moveTopicStatusAction(topicId: string, status: TopicStatus
         return { success: true, message: "Assunto movido com sucesso!" };
     } catch (error) {
         console.error("Erro interno ao mover assunto:", error);
+        return { success: false, message: "Ocorreu um erro inesperado." };
+    }
+}
+
+const topicPrioritySchema = z.object({
+    topicId: z.string().min(1),
+    priority: z.enum(["NORMAL", "IMPORTANTE", "CRITICO"]),
+});
+
+/** Define a ênfase do assunto (normal, importante ou crítico). */
+export async function updateTopicPriorityAction(topicId: string, priority: TopicPriority) {
+    try {
+        const validated = topicPrioritySchema.safeParse({ topicId, priority });
+        if (!validated.success) return { success: false, message: "Dados inválidos para a prioridade." };
+
+        const baseUrl = await getBaseUrl();
+        const headers = await getAuthHeaders();
+
+        const res = await fetch(`${baseUrl}/topics/${validated.data.topicId}`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({ priority: validated.data.priority }),
+        });
+
+        if (!res.ok) {
+            const errorData = await res.json().catch(() => ({}));
+            return { success: false, message: errorData.message || "Falha da API ao salvar a prioridade." };
+        }
+
+        const subjectId = (await res.json()).topic?.subject_id;
+
+        revalidateSubjectPages(subjectId);
+
+        return { success: true, message: "Prioridade salva!" };
+    } catch (error) {
+        console.error("Erro interno ao salvar a prioridade:", error);
         return { success: false, message: "Ocorreu um erro inesperado." };
     }
 }

@@ -1,5 +1,9 @@
 import type { ReviewPerformance } from "@/actions/review.actions";
 import type { CustomIntervals, ReviewSpacing } from "@/types/profile";
+import type { TopicPriority } from "@/types/topic";
+
+// Quanto o intervalo da 3ª revisão encolhe em assuntos com ênfase (não vale no modo personalizado).
+const PRIORITY_FACTOR: Record<TopicPriority, number> = { NORMAL: 1, IMPORTANTE: 0.8, CRITICO: 0.6 };
 
 // Espelha as regras do backend (utils/reviewSpacing.js) para a revisão que se repete (a 3ª).
 export const REVIEW_SPACINGS: { value: ReviewSpacing; label: string; description: string }[] = [
@@ -38,7 +42,8 @@ const gap = (days: number) => Math.max(1, Math.round(days * 0.2));
 export function recurringIntervals(
     interval: number | undefined | null,
     spacing: ReviewSpacing | undefined | null = "padrao",
-    custom?: CustomIntervals | null
+    custom?: CustomIntervals | null,
+    priority: TopicPriority = "NORMAL"
 ): Record<ReviewPerformance, number> {
     // Personalizado: os dias de cada avaliação são fixos, não dependem do intervalo atual.
     if (spacing === "personalizado" && custom && validateCustomIntervals(custom) === null) return { ...custom };
@@ -46,10 +51,11 @@ export function recurringIntervals(
     const { factor, min } = MODES[spacing && spacing !== "personalizado" && spacing in MODES ? spacing : "padrao"];
     const current = Math.min(RECURRING_MAX_DAYS, interval || DEFAULT_RECURRING_DAYS);
     const days = {} as Record<ReviewPerformance, number>;
+    const boost = PRIORITY_FACTOR[priority] ?? 1;
 
     let previous: number | null = null;
     for (const rating of ORDER) {
-        let value = Math.max(min, Math.round(current * factor[rating]));
+        let value = Math.max(min, Math.round(current * factor[rating] * boost));
         if (previous !== null) value = Math.max(value, previous + gap(previous));
         days[rating] = previous = value;
     }

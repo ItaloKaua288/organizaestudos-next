@@ -8,7 +8,7 @@ import cloudinary from '../utils/cloudinary.js';
 import { getTodayBR } from '../utils/date.js';
 import { createReviewPlanner } from '../utils/reviewLimit.js';
 import Profile from "../models/profile.model.js";
-import { DEFAULT_RECURRING_DAYS, RECURRING_MAX_DAYS, recurringIntervals } from "../utils/reviewSpacing.js";
+import { DEFAULT_RECURRING_DAYS, RECURRING_MAX_DAYS, recurringIntervals, REVIEW_PRIORITIES } from "../utils/reviewSpacing.js";
 
 // Documentos antigos não têm o campo "active": só conta como inativa quando é explicitamente false.
 const isInactive = (subject) => subject?.active === false;
@@ -133,7 +133,7 @@ export const getAllTopics = async (req, res) => {
 
 export const updateTopic = async (req, res) => {
     const { id } = req.params;
-    const { title, status, review1, review2, review3, link } = req.body;
+    const { title, status, review1, review2, review3, link, priority } = req.body;
 
     try {
         const topic = await Topic.findById(id).populate("subject_id");
@@ -147,7 +147,10 @@ export const updateTopic = async (req, res) => {
 
         if (isInactive(topic.subject_id)) return inactiveResponse(res);
 
-        if ((status || review1 || review2 || review3) && (await isContainerTopic(topic._id)))
+        if (priority !== undefined && !REVIEW_PRIORITIES.includes(priority))
+            return res.status(400).json({ success: false, message: "Prioridade inválida" });
+
+        if ((status || review1 || review2 || review3 || priority !== undefined) && (await isContainerTopic(topic._id)))
             return containerResponse(res, "Este assunto possui subassuntos: o status e as revisões são dos subassuntos.");
 
         if (title !== undefined) {
@@ -156,6 +159,7 @@ export const updateTopic = async (req, res) => {
             topic.title = cleanTitle;
         }
         if (link !== undefined) topic.link = link;
+        if (priority !== undefined) topic.priority = priority;
 
         if (status) {
             topic.status = status
@@ -170,6 +174,7 @@ export const updateTopic = async (req, res) => {
                     profileId: topic.subject_id.profile_id,
                     topicId: topic._id,
                     skipKeys: allowedReviews,
+                    bypassLimit: topic.priority === "CRITICO",
                 });
 
                 topic.review1 = planner.place(new Date(today.getTime() + 1 * 24 * 60 * 60 * 1000));
@@ -203,6 +208,7 @@ export const updateTopic = async (req, res) => {
                     profileId: topic.subject_id.profile_id,
                     topicId: topic._id,
                     skipKeys: allowedReviews,
+                    bypassLimit: topic.priority === "CRITICO",
                 });
                 planner.reserve(baseDate);
 
@@ -431,6 +437,7 @@ export const concludedReview = async (req, res) => {
             profileId: topic.subject_id.profile_id,
             topicId: topic._id,
             skipKeys: review === "review3" ? ["review3"] : [review, nextReviewKey[review]],
+            bypassLimit: topic.priority === "CRITICO",
         });
         const daysFromToday = (date) => Math.round((date.getTime() - getTodayBR().getTime()) / REVIEW_DAY_MS);
 
@@ -440,8 +447,13 @@ export const concludedReview = async (req, res) => {
             let nextInterval = currentInterval;
 
             if (rating) {
-                const profile = await Profile.findById(topic.subject_id.profile_id).select("reviewSpacing reviewCustomIntervals").lean();
-                nextInterval = recurringIntervals(currentInterval, profile?.reviewSpacing, profile?.reviewCustomIntervals)[rating];
+                const profile = await Profile.findById(topic.subject_id.profile_id).select("reviewSpacing reviewCustomIntervals reviewPriorityBoost").lean();
+                nextInterval = recurringIntervals(
+                    currentInterval,
+                    profile?.reviewSpacing,
+                    profile?.reviewCustomIntervals,
+                    profile?.reviewPriorityBoost === false ? "NORMAL" : topic.priority
+                )[rating];
             }
 
             entry.target = "review3";

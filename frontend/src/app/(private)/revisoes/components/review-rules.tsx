@@ -20,6 +20,7 @@ export function ReviewRules() {
                     <li><strong className="text-foreground">Muito difícil</strong> traz de volta em 2 e 7 dias.</li>
                     <li><strong className="text-foreground">Fácil</strong> espaça mais.</li>
                     <li>A 3ª revisão se repete com um intervalo que cresce ou encolhe conforme a avaliação. O modo de espaçamento (curto, padrão ou longo) muda o quanto.</li>
+                    <li>Assuntos marcados como importantes ou críticos voltam em intervalos menores, e o crítico não é adiado pelo limite diário.</li>
                     <li>O limite diário empurra a revisão para o próximo dia livre.</li>
                 </ul>
             </PopoverContent>

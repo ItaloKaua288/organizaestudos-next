@@ -6,6 +6,9 @@ import { Subject } from "./subject";
 /** PENDENTE = a estudar · ESTUDANDO = em andamento · CONCLUIDO = estudado (entra no ciclo de revisões). */
 export type TopicStatus = 'PENDENTE' | 'ESTUDANDO' | 'CONCLUIDO';
 
+/** Ênfase do assunto: NORMAL (padrão), IMPORTANTE ou CRITICO. */
+export type TopicPriority = 'NORMAL' | 'IMPORTANTE' | 'CRITICO';
+
 export interface Topic {
     id: string;
     title: string;
@@ -36,6 +39,10 @@ export interface Topic {
     reviewSpacing?: ReviewSpacing;
     /** Dias de cada avaliação quando o modo é personalizado. */
     reviewCustom?: CustomIntervals | null;
+    /** Ênfase do assunto; ausente = NORMAL. */
+    priority?: TopicPriority;
+    /** false quando o perfil desligou o encurtamento das revisões de assuntos prioritários. */
+    reviewBoost?: boolean;
     link: string | null;
     attachments: Attachment[];
 }

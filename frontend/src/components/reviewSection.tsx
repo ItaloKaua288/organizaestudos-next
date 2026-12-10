@@ -1,6 +1,7 @@
 "use client";
 
 import { WrongQuestionsBadge } from "@/components/wrong-questions";
+import { PriorityMark } from "@/components/topic-priority";
 import { recurringIntervals } from "@/lib/review-interval";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { changeReviewStatus, redistributeMonthlyReviewsAction, ReviewPerformance } from "@/actions/review.actions";
@@ -71,7 +72,7 @@ const NEXT_REVIEW_DAYS: Record<1 | 2, Record<ReviewPerformance, number>> = {
 // Dias até a próxima revisão para cada avaliação; null quando a avaliação não reagenda nada.
 function getNextReviewDays(item: Topic, reviewIndex: number, performance: ReviewPerformance): number | null {
     if (reviewIndex === 3) {
-        return recurringIntervals(item.reviewInterval, item.reviewSpacing, item.reviewCustom)[performance];
+        return recurringIntervals(item.reviewInterval, item.reviewSpacing, item.reviewCustom, item.reviewBoost === false ? "NORMAL" : item.priority)[performance];
     }
 
     if (reviewIndex === 1 || reviewIndex === 2) {
@@ -235,15 +236,18 @@ export function ReviewItem({ item, reviewIndex, reviewLimit = null, reviewLoad =
                         aria-hidden="true"
                     />
                     <div className="flex flex-col flex-1 min-w-0">
-                        <button
-                            type="button"
-                            data-topic-open=""
-                            aria-haspopup="dialog"
-                            aria-label={`Ver informações de ${item.title}`}
-                            className="cursor-pointer truncate rounded-md text-start font-medium text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
-                        >
-                            {item.title}
-                        </button>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                            <button
+                                type="button"
+                                data-topic-open=""
+                                aria-haspopup="dialog"
+                                aria-label={`Ver informações de ${item.title}`}
+                                className="cursor-pointer truncate rounded-md text-start font-medium text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+                            >
+                                {item.title}
+                            </button>
+                            <PriorityMark priority={item.priority} />
+                        </div>
                         <span className="mt-0.5 truncate text-start text-xs text-muted-foreground">
                             {item.subject.title}
                         </span>

@@ -32,6 +32,8 @@ const present = (profile, subjectsCount = 0) => ({
     // Modo de espaçamento da 3ª revisão: curto, padrao ou longo.
     reviewSpacing: normalizeReviewSpacing(profile.reviewSpacing),
     reviewCustomIntervals: parseCustomIntervals(profile.reviewCustomIntervals),
+    // Assuntos importantes/críticos voltam em intervalos menores na 3ª revisão.
+    reviewPriorityBoost: profile.reviewPriorityBoost !== false,
 });
 
 // Converte "AAAA-MM-DD" (ou vazio/null para limpar) em Date. Rejeita datas inexistentes (ex.: 2026-02-31).
@@ -108,9 +110,10 @@ export const updateProfile = async (req, res) => {
         const hasExamDate = body.examDate !== undefined;
         const hasReviewLimit = body.reviewDailyLimit !== undefined;
         const hasSpacing = body.reviewSpacing !== undefined;
+        const hasBoost = body.reviewPriorityBoost !== undefined;
 
         if (!mongoose.isValidObjectId(id)) return res.status(404).json({ success: false, message: "Perfil não encontrado." });
-        if (!hasName && !hasExamDate && !hasReviewLimit && !hasSpacing) return res.status(400).json({ success: false, message: "Nada para atualizar." });
+        if (!hasName && !hasExamDate && !hasReviewLimit && !hasSpacing && !hasBoost) return res.status(400).json({ success: false, message: "Nada para atualizar." });
 
         let name;
         if (hasName) {
@@ -133,6 +136,10 @@ export const updateProfile = async (req, res) => {
             reviewDailyLimit = parsed.limit;
         }
 
+        if (hasBoost && typeof body.reviewPriorityBoost !== "boolean") {
+            return res.status(400).json({ success: false, message: "Valor inválido para a prioridade nas revisões." });
+        }
+
         if (hasSpacing && !REVIEW_SPACINGS.includes(body.reviewSpacing)) {
             return res.status(400).json({ success: false, message: "Modo de espaçamento inválido." });
         }
@@ -151,14 +158,15 @@ export const updateProfile = async (req, res) => {
         if (hasName) profile.name = name;
         if (hasExamDate) profile.examDate = examDate;
         if (hasReviewLimit) profile.reviewDailyLimit = reviewDailyLimit;
+        if (hasBoost) profile.reviewPriorityBoost = body.reviewPriorityBoost;
         if (hasSpacing) {
             profile.reviewSpacing = body.reviewSpacing;
             if (customIntervals) profile.reviewCustomIntervals = customIntervals;
         }
         await profile.save();
 
-        if (hasSpacing && !hasName && !hasExamDate && !hasReviewLimit) {
-            return res.status(200).json({ success: true, message: "Espaçamento das revisões salvo!", profile: present(profile) });
+        if ((hasSpacing || hasBoost) && !hasName && !hasExamDate && !hasReviewLimit) {
+            return res.status(200).json({ success: true, message: "Configurações das revisões salvas!", profile: present(profile) });
         }
 
         if (hasReviewLimit && !hasName && !hasExamDate) {

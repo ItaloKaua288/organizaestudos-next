@@ -7,6 +7,7 @@ import { getQuestionStatsAction } from "@/actions/questions.actions";
 import { CreateNoteDialog } from "@/components/Create-note-dialog";
 import { QuestionLogDialog } from "@/components/question-log-dialog";
 import { WrongQuestionsSection } from "@/components/wrong-questions";
+import { PriorityMark, PriorityPicker } from "@/components/topic-priority";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadTopicAttachment } from "@/lib/download-attachment";
@@ -119,10 +120,14 @@ function TopicDetail({
                     <span className="truncate">{topic.parentTitle ? `${subject.title} › ${topic.parentTitle}` : subject.title}</span>
                 </p>
 
-                <DialogTitle className="text-xl leading-snug wrap-break-word">{title}</DialogTitle>
+                <DialogTitle className="text-xl leading-snug wrap-break-word">
+                    {title}
+                    <PriorityMark priority={topic.priority} className="ml-2 align-middle" />
+                </DialogTitle>
                 <DialogDescription className="sr-only">Detalhes do assunto: situação, revisões, material de estudo e questões.</DialogDescription>
 
                 <StatusControl topic={topic} onMove={onMove} />
+                {manage && !topic.isContainer && <PriorityPicker topicId={topic.id} priority={topic.priority} />}
             </DialogHeader>
 
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-5">
@@ -277,7 +282,7 @@ const NEXT_REVIEW_DAYS: Record<1 | 2, Record<ReviewPerformance, number>> = {
 
 function getNextReviewDays(topic: Topic, number: 1 | 2 | 3, performance: ReviewPerformance): number | null {
     if (number === 3) {
-        return recurringIntervals(topic.reviewInterval, topic.reviewSpacing, topic.reviewCustom)[performance];
+        return recurringIntervals(topic.reviewInterval, topic.reviewSpacing, topic.reviewCustom, topic.reviewBoost === false ? "NORMAL" : topic.priority)[performance];
     }
 
     const target = number === 1 ? topic.reviews.second : topic.reviews.third;
