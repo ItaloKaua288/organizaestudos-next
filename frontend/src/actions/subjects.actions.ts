@@ -1,6 +1,7 @@
 "use server";
 
 import { getAuthHeaders, getBaseUrl } from "@/lib/api.utils";
+import { getActiveReviewSpacing } from "./profiles.actions";
 import { fixEncoding } from "@/lib/text";
 import { ApiDetailSubjectResponse, ApiSubjectResponse } from "@/types/apiResponse";
 import { Note } from "@/types/note";
@@ -67,6 +68,7 @@ export async function getDetailSubjectAction(subject_id: string) {
         };
 
         const titleById = new Map(data.topics.map((topic) => [topic._id, topic.title]));
+        const reviewSpacing = await getActiveReviewSpacing();
 
         return {
             ...subjectInfo,
@@ -97,6 +99,7 @@ export async function getDetailSubjectAction(subject_id: string) {
                 },
 
                 reviewInterval: topic.review3_interval ?? 30,
+                reviewSpacing,
                 link: topic.link,
                 attachments: topic.attachments.map((attach) => ({
                     id: attach._id!,

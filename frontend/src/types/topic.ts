@@ -1,4 +1,5 @@
 import { Attachment } from "./apiResponse";
+import type { ReviewSpacing } from "./profile";
 import { Subject } from "./subject";
 
 
@@ -31,6 +32,8 @@ export interface Topic {
     };
     /** Intervalo atual (em dias) da revisão recorrente de 30 dias; padrão 30. */
     reviewInterval?: number;
+    /** Modo de espaçamento da 3ª revisão do perfil do assunto (usado para mostrar as próximas datas). */
+    reviewSpacing?: ReviewSpacing;
     link: string | null;
     attachments: Attachment[];
 }

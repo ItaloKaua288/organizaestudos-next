@@ -1,3 +1,6 @@
+/** Modo de espaçamento da 3ª revisão: intervalos menores (curto) ou maiores (longo). */
+export type ReviewSpacing = "muito_curto" | "curto" | "padrao" | "longo";
+
 export interface Profile {
     id: string;
     name: string;
@@ -7,6 +10,7 @@ export interface Profile {
     examDate: string | null;
     /** Máximo de revisões em um mesmo dia (ou null = sem limite). */
     reviewDailyLimit: number | null;
+    reviewSpacing?: ReviewSpacing;
 }
 
 export interface ProfilesState {

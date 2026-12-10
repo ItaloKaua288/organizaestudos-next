@@ -2,7 +2,7 @@
 
 import { getAuthHeaders, getBaseUrl } from "@/lib/api.utils";
 import { PROFILE_COOKIE } from "@/lib/profile-cookie";
-import { Profile, ProfileActionResult, ProfilesState } from "@/types/profile";
+import { Profile, ProfileActionResult, ProfilesState, ReviewSpacing } from "@/types/profile";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 
@@ -42,6 +42,12 @@ export async function getProfilesAction(): Promise<ProfilesState> {
         console.error("Erro interno ao buscar os perfis:", error);
         return { profiles: [], activeProfileId: null };
     }
+}
+
+/** Modo de espaçamento da 3ª revisão do perfil ativo (padrão quando não há perfil). */
+export async function getActiveReviewSpacing(): Promise<ReviewSpacing> {
+    const { profiles, activeProfileId } = await getProfilesAction();
+    return profiles.find((profile) => profile.id === activeProfileId)?.reviewSpacing ?? "padrao";
 }
 
 export async function switchProfileAction(profileId: string): Promise<ProfileActionResult> {
@@ -176,6 +182,33 @@ export async function updateProfileReviewLimitAction(profileId: string, limit: n
         return { success: true, message: data.message || "Limite diário salvo!", profile: data.profile };
     } catch (error) {
         console.error("Erro interno ao salvar o limite diário de revisões:", error);
+        return { success: false, message: "Ocorreu um erro inesperado." };
+    }
+}
+
+/** Define o modo de espaçamento da 3ª revisão do perfil (curto, padrão ou longo). */
+export async function updateProfileReviewSpacingAction(profileId: string, spacing: ReviewSpacing): Promise<ProfileActionResult> {
+    try {
+        if (!profileId) return { success: false, message: "Perfil inválido." };
+        if (!["muito_curto", "curto", "padrao", "longo"].includes(spacing)) return { success: false, message: "Modo de espaçamento inválido." };
+
+        const baseUrl = await getBaseUrl();
+        const headers = await getAuthHeaders();
+
+        const res = await fetch(`${baseUrl}/profiles/${profileId}`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({ reviewSpacing: spacing }),
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) return { success: false, message: data.message || "Falha da API ao salvar o espaçamento." };
+
+        revalidateEverything();
+
+        return { success: true, message: data.message || "Espaçamento das revisões salvo!", profile: data.profile };
+    } catch (error) {
+        console.error("Erro interno ao salvar o espaçamento das revisões:", error);
         return { success: false, message: "Ocorreu um erro inesperado." };
     }
 }

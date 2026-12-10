@@ -15,6 +15,7 @@ import Essay from "../models/essay.model.js";
 import Flashcard from "../models/flashcard.model.js";
 import { clearProfileCache } from "../middleware/profile.js";
 import { parseReviewDailyLimit } from "../utils/reviewLimit.js";
+import { normalizeReviewSpacing, REVIEW_SPACINGS } from "../utils/reviewSpacing.js";
 
 const MAX_PROFILES = 20;
 
@@ -28,6 +29,8 @@ const present = (profile, subjectsCount = 0) => ({
     examDate: profile.examDate ? new Date(profile.examDate).toISOString().slice(0, 10) : null,
     // Máximo de revisões por dia (ou null = sem limite).
     reviewDailyLimit: Number.isInteger(profile.reviewDailyLimit) ? profile.reviewDailyLimit : null,
+    // Modo de espaçamento da 3ª revisão: curto, padrao ou longo.
+    reviewSpacing: normalizeReviewSpacing(profile.reviewSpacing),
 });
 
 // Converte "AAAA-MM-DD" (ou vazio/null para limpar) em Date. Rejeita datas inexistentes (ex.: 2026-02-31).
@@ -103,9 +106,10 @@ export const updateProfile = async (req, res) => {
         const hasName = body.name !== undefined;
         const hasExamDate = body.examDate !== undefined;
         const hasReviewLimit = body.reviewDailyLimit !== undefined;
+        const hasSpacing = body.reviewSpacing !== undefined;
 
         if (!mongoose.isValidObjectId(id)) return res.status(404).json({ success: false, message: "Perfil não encontrado." });
-        if (!hasName && !hasExamDate && !hasReviewLimit) return res.status(400).json({ success: false, message: "Nada para atualizar." });
+        if (!hasName && !hasExamDate && !hasReviewLimit && !hasSpacing) return res.status(400).json({ success: false, message: "Nada para atualizar." });
 
         let name;
         if (hasName) {
@@ -128,13 +132,22 @@ export const updateProfile = async (req, res) => {
             reviewDailyLimit = parsed.limit;
         }
 
+        if (hasSpacing && !REVIEW_SPACINGS.includes(body.reviewSpacing)) {
+            return res.status(400).json({ success: false, message: "Modo de espaçamento inválido." });
+        }
+
         const profile = await Profile.findOne({ _id: id, user_id: req.userId });
         if (!profile) return res.status(404).json({ success: false, message: "Perfil não encontrado." });
 
         if (hasName) profile.name = name;
         if (hasExamDate) profile.examDate = examDate;
         if (hasReviewLimit) profile.reviewDailyLimit = reviewDailyLimit;
+        if (hasSpacing) profile.reviewSpacing = body.reviewSpacing;
         await profile.save();
+
+        if (hasSpacing && !hasName && !hasExamDate && !hasReviewLimit) {
+            return res.status(200).json({ success: true, message: "Espaçamento das revisões salvo!", profile: present(profile) });
+        }
 
         if (hasReviewLimit && !hasName && !hasExamDate) {
             const limitMessage = reviewDailyLimit

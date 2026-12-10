@@ -3,6 +3,7 @@ import { getTopicsAction } from "@/actions/topics.actions";
 import { ReviewSectionSkeleton } from "@/components/reviewSection";
 import { PageHeader } from "@/components/page-header";
 import { ReviewLimitControl } from "@/components/review-limit-control";
+import { ReviewSpacingControl } from "@/components/review-spacing-control";
 import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -22,7 +23,12 @@ async function ReviewLimitAction() {
 
     if (!activeProfile) return null;
 
-    return <ReviewLimitControl profileId={activeProfile.id} limit={activeProfile.reviewDailyLimit ?? null} />;
+    return (
+        <>
+            <ReviewSpacingControl profileId={activeProfile.id} spacing={activeProfile.reviewSpacing ?? "padrao"} />
+            <ReviewLimitControl profileId={activeProfile.id} limit={activeProfile.reviewDailyLimit ?? null} />
+        </>
+    );
 }
 
 async function RevisaoContent() {

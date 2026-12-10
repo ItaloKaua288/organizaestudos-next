@@ -1,6 +1,7 @@
 "use server";
 
 import { getAuthHeaders, getBaseUrl } from "@/lib/api.utils";
+import { getActiveReviewSpacing } from "./profiles.actions";
 import { fixEncoding } from "@/lib/text";
 import { markContainers, sortTopicsHierarchically, TOPIC_TITLE_SEPARATOR, withoutContainers } from "@/lib/topic-tree";
 import { TopicsApiResponse } from "@/types/apiResponse";
@@ -64,6 +65,7 @@ export async function getTopicsAction(options?: { rawTitles?: boolean; includeCo
         const data: TopicsApiResponse = await res.json();
 
         const titleById = new Map(data.topics.map((topic) => [topic._id, topic.title]));
+        const reviewSpacing = await getActiveReviewSpacing();
 
         const topics: Topic[] = data.topics.map((topic) => {
             const parentId = topic.parent_id && titleById.has(topic.parent_id) ? topic.parent_id : null;
@@ -88,6 +90,7 @@ export async function getTopicsAction(options?: { rawTitles?: boolean; includeCo
                     third: { date: topic.review3, concluded: topic.review3_concluded },
                 },
                 reviewInterval: topic.review3_interval ?? 30,
+                reviewSpacing,
                 attachments: topic.attachments.map(attachment => ({
                     ...attachment,
                     name: fixEncoding(attachment.name),

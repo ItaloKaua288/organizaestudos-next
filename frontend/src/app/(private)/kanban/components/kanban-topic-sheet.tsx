@@ -277,7 +277,7 @@ const NEXT_REVIEW_DAYS: Record<1 | 2, Record<ReviewPerformance, number>> = {
 
 function getNextReviewDays(topic: Topic, number: 1 | 2 | 3, performance: ReviewPerformance): number | null {
     if (number === 3) {
-        return recurringIntervals(topic.reviewInterval)[performance];
+        return recurringIntervals(topic.reviewInterval, topic.reviewSpacing)[performance];
     }
 
     const target = number === 1 ? topic.reviews.second : topic.reviews.third;

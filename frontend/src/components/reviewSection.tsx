@@ -71,7 +71,7 @@ const NEXT_REVIEW_DAYS: Record<1 | 2, Record<ReviewPerformance, number>> = {
 // Dias até a próxima revisão para cada avaliação; null quando a avaliação não reagenda nada.
 function getNextReviewDays(item: Topic, reviewIndex: number, performance: ReviewPerformance): number | null {
     if (reviewIndex === 3) {
-        return recurringIntervals(item.reviewInterval)[performance];
+        return recurringIntervals(item.reviewInterval, item.reviewSpacing)[performance];
     }
 
     if (reviewIndex === 1 || reviewIndex === 2) {
