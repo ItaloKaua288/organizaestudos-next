@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { checkAuth as checkAuthApi, logout } from "@/services/login.service";
-import { CalendarClock, Captions, ChartColumn, ChevronDown, CircleUser, Kanban, Keyboard, Layers, LayoutDashboard, LogOut, Menu, NotepadText, PenLine, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, RotateCw, ShieldCheck, type LucideIcon } from "lucide-react";
+import { CalendarClock, Captions, ChartColumn, ChevronDown, CircleUser, CircleHelp, Kanban, Keyboard, Layers, LayoutDashboard, LogOut, Menu, NotepadText, PenLine, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, RotateCw, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -343,6 +343,7 @@ export function Navbar2({ hasToken = false, pendingReviews = 0 }: { hasToken?: b
                                 </div>
                                 <RailLink href="/perfil" label="Meu perfil" icon={CircleUser} active={pathname === "/perfil"} />
                                 {isAdmin && <RailLink href="/admin" label="Admin" icon={ShieldCheck} active={pathname === "/admin"} />}
+                                <RailLink href="/guia" label="Guia do site" icon={CircleHelp} active={pathname === "/guia"} />
                                 <RailButton label="Atalhos de teclado" icon={Keyboard} onClick={() => setShortcutsOpen(true)} />
                                 <RailButton label="Sair" icon={LogOut} onClick={() => void handleLogout()} />
                             </>
@@ -381,6 +382,16 @@ export function Navbar2({ hasToken = false, pendingReviews = 0 }: { hasToken?: b
                                         <ShieldCheck className="size-4" /> Admin
                                     </Link>
                                 )}
+                                <Link
+                                    href="/guia"
+                                    aria-current={pathname === "/guia" ? "page" : undefined}
+                                    className={cn(
+                                        "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+                                        pathname === "/guia" ? NAV_ACTIVE_CLASS : NAV_IDLE_CLASS
+                                    )}
+                                >
+                                    <CircleHelp className="size-4" /> Guia do site
+                                </Link>
                                 <button
                                     type="button"
                                     onClick={() => setShortcutsOpen(true)}
@@ -480,6 +491,13 @@ export function Navbar2({ hasToken = false, pendingReviews = 0 }: { hasToken?: b
                                             <ShieldCheck className="size-4" /> Admin
                                         </Link>
                                     )}
+                                    <Link
+                                        href="/guia"
+                                        onClick={() => setUserMenuOpen(false)}
+                                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-foreground/6 hover:text-foreground"
+                                    >
+                                        <CircleHelp className="size-4" /> Guia do site
+                                    </Link>
                                     <button
                                         type="button"
                                         onClick={() => { setUserMenuOpen(false); setShortcutsOpen(true); }}
@@ -598,6 +616,17 @@ export function Navbar2({ hasToken = false, pendingReviews = 0 }: { hasToken?: b
                                             <ShieldCheck className="size-4.5 shrink-0" /> Admin
                                         </Link>
                                     )}
+                                    <Link
+                                        href="/guia"
+                                        onClick={() => setSheetOpen(false)}
+                                        aria-current={pathname === "/guia" ? "page" : undefined}
+                                        className={cn(
+                                            "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                                            pathname === "/guia" ? "bg-primary/15 text-primary" : "text-foreground hover:bg-foreground/6"
+                                        )}
+                                    >
+                                        <CircleHelp className="size-4.5 shrink-0" /> Guia do site
+                                    </Link>
                                     <button
                                         type="button"
                                         onClick={() => { setSheetOpen(false); void handleLogout(); }}
