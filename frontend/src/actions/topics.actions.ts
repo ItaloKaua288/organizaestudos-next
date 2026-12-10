@@ -65,7 +65,7 @@ export async function getTopicsAction(options?: { rawTitles?: boolean; includeCo
         const data: TopicsApiResponse = await res.json();
 
         const titleById = new Map(data.topics.map((topic) => [topic._id, topic.title]));
-        const reviewSpacing = await getActiveReviewSpacing();
+        const { spacing: reviewSpacing, custom: reviewCustom } = await getActiveReviewSpacing();
 
         const topics: Topic[] = data.topics.map((topic) => {
             const parentId = topic.parent_id && titleById.has(topic.parent_id) ? topic.parent_id : null;
@@ -91,6 +91,7 @@ export async function getTopicsAction(options?: { rawTitles?: boolean; includeCo
                 },
                 reviewInterval: topic.review3_interval ?? 30,
                 reviewSpacing,
+                reviewCustom,
                 attachments: topic.attachments.map(attachment => ({
                     ...attachment,
                     name: fixEncoding(attachment.name),

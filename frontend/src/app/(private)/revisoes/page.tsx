@@ -25,7 +25,7 @@ async function ReviewLimitAction() {
 
     return (
         <>
-            <ReviewSpacingControl profileId={activeProfile.id} spacing={activeProfile.reviewSpacing ?? "padrao"} />
+            <ReviewSpacingControl profileId={activeProfile.id} spacing={activeProfile.reviewSpacing ?? "padrao"} custom={activeProfile.reviewCustomIntervals ?? null} />
             <ReviewLimitControl profileId={activeProfile.id} limit={activeProfile.reviewDailyLimit ?? null} />
         </>
     );

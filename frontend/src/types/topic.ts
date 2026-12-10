@@ -1,5 +1,5 @@
 import { Attachment } from "./apiResponse";
-import type { ReviewSpacing } from "./profile";
+import type { CustomIntervals, ReviewSpacing } from "./profile";
 import { Subject } from "./subject";
 
 
@@ -34,6 +34,8 @@ export interface Topic {
     reviewInterval?: number;
     /** Modo de espaçamento da 3ª revisão do perfil do assunto (usado para mostrar as próximas datas). */
     reviewSpacing?: ReviewSpacing;
+    /** Dias de cada avaliação quando o modo é personalizado. */
+    reviewCustom?: CustomIntervals | null;
     link: string | null;
     attachments: Attachment[];
 }

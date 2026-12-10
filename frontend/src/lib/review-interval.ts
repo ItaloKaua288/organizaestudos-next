@@ -1,5 +1,5 @@
 import type { ReviewPerformance } from "@/actions/review.actions";
-import type { ReviewSpacing } from "@/types/profile";
+import type { CustomIntervals, ReviewSpacing } from "@/types/profile";
 
 // Espelha as regras do backend (utils/reviewSpacing.js) para a revisão que se repete (a 3ª).
 export const REVIEW_SPACINGS: { value: ReviewSpacing; label: string; description: string }[] = [
@@ -7,9 +7,22 @@ export const REVIEW_SPACINGS: { value: ReviewSpacing; label: string; description
     { value: "curto", label: "Curto", description: "Revisa com mais frequência. Bom para quem está perto da prova." },
     { value: "padrao", label: "Padrão", description: "O equilíbrio de sempre." },
     { value: "longo", label: "Longo", description: "Espaça mais as revisões. Bom para quem tem bastante tempo até a prova." },
+    { value: "personalizado", label: "Personalizado", description: "Você escolhe quantos dias para cada avaliação." },
 ];
 
-const MODES: Record<ReviewSpacing, { factor: Record<ReviewPerformance, number>; min: number }> = {
+/** Dias inteiros de 1 a 60, cada um maior que o anterior (nenhuma data repetida). */
+export function validateCustomIntervals(value: Record<ReviewPerformance, number>): string | null {
+    let previous = 0;
+    for (const rating of ORDER) {
+        const days = value[rating];
+        if (!Number.isInteger(days) || days < 1 || days > RECURRING_MAX_DAYS) return `Use dias inteiros de 1 a ${RECURRING_MAX_DAYS}.`;
+        if (days <= previous) return "Cada avaliação precisa ter mais dias que a anterior.";
+        previous = days;
+    }
+    return null;
+}
+
+const MODES: Record<Exclude<ReviewSpacing, "personalizado">, { factor: Record<ReviewPerformance, number>; min: number }> = {
     muito_curto: { factor: { ERROU: 0.15, DIFICIL: 0.3, BOM: 0.8, FACIL: 1.3 }, min: 3 },
     curto: { factor: { ERROU: 0.2, DIFICIL: 0.4, BOM: 1, FACIL: 1.6 }, min: 4 },
     padrao: { factor: { ERROU: 0.3, DIFICIL: 0.6, BOM: 1.5, FACIL: 2.5 }, min: 7 },
@@ -24,9 +37,13 @@ const gap = (days: number) => Math.max(1, Math.round(days * 0.2));
 /** Em quantos dias volta a revisão para cada avaliação; cada nível fica acima do anterior (sem datas repetidas), respeitando o máximo. */
 export function recurringIntervals(
     interval: number | undefined | null,
-    spacing: ReviewSpacing | undefined | null = "padrao"
+    spacing: ReviewSpacing | undefined | null = "padrao",
+    custom?: CustomIntervals | null
 ): Record<ReviewPerformance, number> {
-    const { factor, min } = MODES[spacing && spacing in MODES ? spacing : "padrao"];
+    // Personalizado: os dias de cada avaliação são fixos, não dependem do intervalo atual.
+    if (spacing === "personalizado" && custom && validateCustomIntervals(custom) === null) return { ...custom };
+
+    const { factor, min } = MODES[spacing && spacing !== "personalizado" && spacing in MODES ? spacing : "padrao"];
     const current = Math.min(RECURRING_MAX_DAYS, interval || DEFAULT_RECURRING_DAYS);
     const days = {} as Record<ReviewPerformance, number>;
 

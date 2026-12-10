@@ -440,8 +440,8 @@ export const concludedReview = async (req, res) => {
             let nextInterval = currentInterval;
 
             if (rating) {
-                const profile = await Profile.findById(topic.subject_id.profile_id).select("reviewSpacing").lean();
-                nextInterval = recurringIntervals(currentInterval, profile?.reviewSpacing)[rating];
+                const profile = await Profile.findById(topic.subject_id.profile_id).select("reviewSpacing reviewCustomIntervals").lean();
+                nextInterval = recurringIntervals(currentInterval, profile?.reviewSpacing, profile?.reviewCustomIntervals)[rating];
             }
 
             entry.target = "review3";

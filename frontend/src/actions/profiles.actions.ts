@@ -2,7 +2,8 @@
 
 import { getAuthHeaders, getBaseUrl } from "@/lib/api.utils";
 import { PROFILE_COOKIE } from "@/lib/profile-cookie";
-import { Profile, ProfileActionResult, ProfilesState, ReviewSpacing } from "@/types/profile";
+import { validateCustomIntervals } from "@/lib/review-interval";
+import { CustomIntervals, Profile, ProfileActionResult, ProfilesState, ReviewSpacing } from "@/types/profile";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 
@@ -45,9 +46,10 @@ export async function getProfilesAction(): Promise<ProfilesState> {
 }
 
 /** Modo de espaçamento da 3ª revisão do perfil ativo (padrão quando não há perfil). */
-export async function getActiveReviewSpacing(): Promise<ReviewSpacing> {
+export async function getActiveReviewSpacing(): Promise<{ spacing: ReviewSpacing; custom: CustomIntervals | null }> {
     const { profiles, activeProfileId } = await getProfilesAction();
-    return profiles.find((profile) => profile.id === activeProfileId)?.reviewSpacing ?? "padrao";
+    const active = profiles.find((profile) => profile.id === activeProfileId);
+    return { spacing: active?.reviewSpacing ?? "padrao", custom: active?.reviewCustomIntervals ?? null };
 }
 
 export async function switchProfileAction(profileId: string): Promise<ProfileActionResult> {
@@ -187,10 +189,18 @@ export async function updateProfileReviewLimitAction(profileId: string, limit: n
 }
 
 /** Define o modo de espaçamento da 3ª revisão do perfil (curto, padrão ou longo). */
-export async function updateProfileReviewSpacingAction(profileId: string, spacing: ReviewSpacing): Promise<ProfileActionResult> {
+export async function updateProfileReviewSpacingAction(
+    profileId: string,
+    spacing: ReviewSpacing,
+    custom?: CustomIntervals
+): Promise<ProfileActionResult> {
     try {
         if (!profileId) return { success: false, message: "Perfil inválido." };
-        if (!["muito_curto", "curto", "padrao", "longo"].includes(spacing)) return { success: false, message: "Modo de espaçamento inválido." };
+        if (!["muito_curto", "curto", "padrao", "longo", "personalizado"].includes(spacing)) return { success: false, message: "Modo de espaçamento inválido." };
+        if (spacing === "personalizado") {
+            const problem = custom ? validateCustomIntervals(custom) : "Informe os dias de cada avaliação.";
+            if (problem) return { success: false, message: problem };
+        }
 
         const baseUrl = await getBaseUrl();
         const headers = await getAuthHeaders();
@@ -198,7 +208,7 @@ export async function updateProfileReviewSpacingAction(profileId: string, spacin
         const res = await fetch(`${baseUrl}/profiles/${profileId}`, {
             method: "PUT",
             headers,
-            body: JSON.stringify({ reviewSpacing: spacing }),
+            body: JSON.stringify({ reviewSpacing: spacing, ...(spacing === "personalizado" ? { reviewCustomIntervals: custom } : {}) }),
         });
         const data = await res.json().catch(() => ({}));
 

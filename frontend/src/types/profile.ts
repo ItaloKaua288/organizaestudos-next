@@ -1,5 +1,13 @@
 /** Modo de espaçamento da 3ª revisão: intervalos menores (curto) ou maiores (longo). */
-export type ReviewSpacing = "muito_curto" | "curto" | "padrao" | "longo";
+export type ReviewSpacing = "muito_curto" | "curto" | "padrao" | "longo" | "personalizado";
+
+/** Dias até a próxima 3ª revisão para cada avaliação, no modo personalizado. */
+export interface CustomIntervals {
+    ERROU: number;
+    DIFICIL: number;
+    BOM: number;
+    FACIL: number;
+}
 
 export interface Profile {
     id: string;
@@ -11,6 +19,8 @@ export interface Profile {
     /** Máximo de revisões em um mesmo dia (ou null = sem limite). */
     reviewDailyLimit: number | null;
     reviewSpacing?: ReviewSpacing;
+    /** Dias de cada avaliação no modo personalizado (ou null). */
+    reviewCustomIntervals?: CustomIntervals | null;
 }
 
 export interface ProfilesState {

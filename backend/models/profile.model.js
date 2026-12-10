@@ -37,8 +37,15 @@ const profileSchema = new mongoose.Schema({
     // Modo de espaçamento da 3ª revisão (a que se repete): muito_curto, curto, padrao ou longo.
     reviewSpacing: {
         type: String,
-        enum: ["muito_curto", "curto", "padrao", "longo"],
+        enum: ["muito_curto", "curto", "padrao", "longo", "personalizado"],
         default: "padrao"
+    },
+    // Dias de cada avaliação no modo "personalizado" (crescentes, de 1 a 60). Sem valores = não definido.
+    reviewCustomIntervals: {
+        ERROU: { type: Number, min: 1, max: 60 },
+        DIFICIL: { type: Number, min: 1, max: 60 },
+        BOM: { type: Number, min: 1, max: 60 },
+        FACIL: { type: Number, min: 1, max: 60 }
     },
     // Critérios de correção das redações deste perfil (nome e nota máxima). Vazio = critérios padrão (Enem).
     essayCriteria: {

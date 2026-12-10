@@ -3,9 +3,10 @@
 import { updateProfileReviewSpacingAction } from "@/actions/profiles.actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { recurringIntervals, REVIEW_SPACINGS } from "@/lib/review-interval";
+import { Input } from "@/components/ui/input";
+import { recurringIntervals, REVIEW_SPACINGS, validateCustomIntervals } from "@/lib/review-interval";
 import { cn } from "@/lib/utils";
-import type { ReviewSpacing } from "@/types/profile";
+import type { CustomIntervals, ReviewSpacing } from "@/types/profile";
 import { CalendarRange } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -13,30 +14,64 @@ import toast from "react-hot-toast";
 
 const TOAST_ID = "review-spacing";
 
+const toText = (values: CustomIntervals) => ({
+    ERROU: String(values.ERROU),
+    DIFICIL: String(values.DIFICIL),
+    BOM: String(values.BOM),
+    FACIL: String(values.FACIL),
+});
+
+const sameIntervals = (a: CustomIntervals | null, b: CustomIntervals) =>
+    !!a && a.ERROU === b.ERROU && a.DIFICIL === b.DIFICIL && a.BOM === b.BOM && a.FACIL === b.FACIL;
+
 const labelOf = (value: ReviewSpacing) => REVIEW_SPACINGS.find((item) => item.value === value)?.label ?? "Padrão";
 
 /** Dias da próxima 3ª revisão para quem tem intervalo de 30 dias hoje, em cada avaliação. */
+const RATINGS: { key: keyof CustomIntervals; label: string }[] = [
+    { key: "ERROU", label: "Muito difícil" },
+    { key: "DIFICIL", label: "Difícil" },
+    { key: "BOM", label: "Bom" },
+    { key: "FACIL", label: "Fácil" },
+];
+
+// Ponto de partida do modo personalizado: os valores do modo padrão para 30 dias.
+const DEFAULT_CUSTOM: CustomIntervals = recurringIntervals(30, "padrao");
+
 const preview = (value: ReviewSpacing) => {
+    if (value === "personalizado") return "Os dias de cada avaliação são fixos";
     const days = recurringIntervals(30, value);
     return `Difícil ${days.DIFICIL} d · Bom ${days.BOM} d · Fácil ${days.FACIL} d`;
 };
 
 /** Botão + janela para escolher o quanto a 3ª revisão (que se repete) se espaça: curto, padrão ou longo. */
-export function ReviewSpacingControl({ profileId, spacing }: { profileId: string; spacing: ReviewSpacing }) {
+export function ReviewSpacingControl({ profileId, spacing, custom }: { profileId: string; spacing: ReviewSpacing; custom: CustomIntervals | null }) {
     const router = useRouter();
     const [open, setOpen] = useState(false);
     const [value, setValue] = useState<ReviewSpacing>(spacing);
+    const [days, setDays] = useState<Record<keyof CustomIntervals, string>>(() => toText(custom ?? DEFAULT_CUSTOM));
     const [isBusy, setIsBusy] = useState(false);
+
+    const customValues = {
+        ERROU: Number(days.ERROU),
+        DIFICIL: Number(days.DIFICIL),
+        BOM: Number(days.BOM),
+        FACIL: Number(days.FACIL),
+    };
+    const customError = value === "personalizado" ? validateCustomIntervals(customValues) : null;
 
     const handleOpenChange = (next: boolean) => {
         if (isBusy) return;
-        if (next) setValue(spacing);
+        if (next) {
+            setValue(spacing);
+            setDays(toText(custom ?? DEFAULT_CUSTOM));
+        }
         setOpen(next);
     };
 
     const save = async () => {
         if (isBusy) return;
-        if (value === spacing) {
+        if (customError) return;
+        if (value === spacing && (value !== "personalizado" || sameIntervals(custom, customValues))) {
             setOpen(false);
             return;
         }
@@ -44,7 +79,7 @@ export function ReviewSpacingControl({ profileId, spacing }: { profileId: string
         toast.loading("Salvando espaçamento...", { id: TOAST_ID });
 
         try {
-            const result = await updateProfileReviewSpacingAction(profileId, value);
+            const result = await updateProfileReviewSpacingAction(profileId, value, value === "personalizado" ? customValues : undefined);
             if (!result.success) {
                 toast.error(result.message, { id: TOAST_ID });
                 return;
@@ -99,8 +134,35 @@ export function ReviewSpacingControl({ profileId, spacing }: { profileId: string
                         })}
                     </div>
 
+                    {value === "personalizado" && (
+                        <div className="flex flex-col gap-2">
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                {RATINGS.map(({ key, label }) => (
+                                    <label key={key} className="flex flex-col gap-1 text-xs text-muted-foreground">
+                                        {label}
+                                        <Input
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={1}
+                                            max={60}
+                                            step={1}
+                                            value={days[key]}
+                                            onChange={(event) => setDays((current) => ({ ...current, [key]: event.target.value }))}
+                                            disabled={isBusy}
+                                            aria-invalid={customError !== null}
+                                            aria-label={`Dias para ${label}`}
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+                            <p className={cn("text-xs", customError ? "text-destructive" : "text-muted-foreground")}>
+                                {customError ?? "Dias até a próxima 3ª revisão em cada avaliação (de 1 a 60, sempre crescentes)."}
+                            </p>
+                        </div>
+                    )}
+
                     <DialogFooter>
-                        <Button type="button" onClick={() => void save()} disabled={isBusy}>
+                        <Button type="button" onClick={() => void save()} disabled={isBusy || customError !== null}>
                             Salvar
                         </Button>
                     </DialogFooter>

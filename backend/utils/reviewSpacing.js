@@ -3,7 +3,7 @@
  * Cada perfil escolhe um modo (Profile.reviewSpacing) que muda o quanto o intervalo cresce ou encolhe
  * a cada avaliação. O máximo é sempre 60 dias e cada nível fica acima do anterior (sem datas repetidas).
  */
-export const REVIEW_SPACINGS = ["muito_curto", "curto", "padrao", "longo"];
+export const REVIEW_SPACINGS = ["muito_curto", "curto", "padrao", "longo", "personalizado"];
 export const DEFAULT_REVIEW_SPACING = "padrao";
 
 const MODES = {
@@ -19,11 +19,34 @@ export const DEFAULT_RECURRING_DAYS = 30;
 const ORDER = ["ERROU", "DIFICIL", "BOM", "FACIL"];
 const gap = (days) => Math.max(1, Math.round(days * 0.2));
 
+const ORDER_KEYS = ["ERROU", "DIFICIL", "BOM", "FACIL"];
+
+/**
+ * Intervalos personalizados: um número inteiro de dias (1 a 60) para cada avaliação, sempre crescentes
+ * (nenhuma data repetida). Devolve o objeto limpo ou null quando for inválido.
+ */
+export const parseCustomIntervals = (value) => {
+    if (!value || typeof value !== "object") return null;
+    const result = {};
+    let previous = 0;
+    for (const key of ORDER_KEYS) {
+        const days = value[key];
+        if (!Number.isInteger(days) || days < 1 || days > RECURRING_MAX_DAYS || days <= previous) return null;
+        result[key] = previous = days;
+    }
+    return result;
+};
+
 export const normalizeReviewSpacing = (value) => (REVIEW_SPACINGS.includes(value) ? value : DEFAULT_REVIEW_SPACING);
 
 /** Em quantos dias volta a 3ª revisão para cada avaliação, no modo de espaçamento escolhido. */
-export const recurringIntervals = (current, spacing = DEFAULT_REVIEW_SPACING) => {
-    const { factor, min } = MODES[normalizeReviewSpacing(spacing)];
+export const recurringIntervals = (current, spacing = DEFAULT_REVIEW_SPACING, custom = null) => {
+    // Personalizado: os dias de cada avaliação são fixos, não dependem do intervalo atual.
+    if (spacing === "personalizado") {
+        const fixed = parseCustomIntervals(custom);
+        if (fixed) return fixed;
+    }
+    const { factor, min } = MODES[MODES[spacing] ? spacing : DEFAULT_REVIEW_SPACING];
     const days = {};
 
     let previous = null;

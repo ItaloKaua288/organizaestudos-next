@@ -68,7 +68,7 @@ export async function getDetailSubjectAction(subject_id: string) {
         };
 
         const titleById = new Map(data.topics.map((topic) => [topic._id, topic.title]));
-        const reviewSpacing = await getActiveReviewSpacing();
+        const { spacing: reviewSpacing, custom: reviewCustom } = await getActiveReviewSpacing();
 
         return {
             ...subjectInfo,
@@ -100,6 +100,7 @@ export async function getDetailSubjectAction(subject_id: string) {
 
                 reviewInterval: topic.review3_interval ?? 30,
                 reviewSpacing,
+                reviewCustom,
                 link: topic.link,
                 attachments: topic.attachments.map((attach) => ({
                     id: attach._id!,
