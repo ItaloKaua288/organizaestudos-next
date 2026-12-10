@@ -120,14 +120,17 @@ function TopicDetail({
                     <span className="truncate">{topic.parentTitle ? `${subject.title} › ${topic.parentTitle}` : subject.title}</span>
                 </p>
 
-                <DialogTitle className="text-xl leading-snug wrap-break-word">
-                    {title}
-                    <PriorityMark priority={topic.priority} className="ml-2 align-middle" />
+                <DialogTitle className="flex items-start gap-2.5 text-xl leading-snug">
+                    {manage && !topic.isContainer ? (
+                        <PriorityPicker compact topicId={topic.id} priority={topic.priority} />
+                    ) : (
+                        <PriorityMark priority={topic.priority} className="mt-1.5" />
+                    )}
+                    <span className="min-w-0 pt-0.5 wrap-break-word">{title}</span>
                 </DialogTitle>
                 <DialogDescription className="sr-only">Detalhes do assunto: situação, revisões, material de estudo e questões.</DialogDescription>
 
                 <StatusControl topic={topic} onMove={onMove} />
-                {manage && !topic.isContainer && <PriorityPicker topicId={topic.id} priority={topic.priority} />}
             </DialogHeader>
 
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-5">
