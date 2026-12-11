@@ -22,6 +22,7 @@ import repertoireRoutes from './routes/repertoire.route.js';
 import essaySkeletonRoutes from './routes/essaySkeleton.route.js';
 import wrongQuestionRoutes from './routes/wrongQuestion.route.js';
 import { attachProfile } from './middleware/profile.js';
+import difficultyRoutes from './routes/difficulty.route.js';
 
 
 dotenv.config();
@@ -56,6 +57,7 @@ app.use("/api/notes", attachProfile, noteRoutes)
 app.use("/api/cycle", attachProfile, cycleRoutes)
 app.use("/api/questions", attachProfile, questionLogRoutes)
 app.use("/api/search", attachProfile, searchRoutes)
+app.use("/api/difficulty", attachProfile, difficultyRoutes)
 app.use("/api/data", attachProfile, dataRoutes)
 app.use("/api/flashcards", attachProfile, flashcardRoutes)
 app.use("/api/essays", attachProfile, essayRoutes)

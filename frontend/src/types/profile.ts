@@ -23,6 +23,8 @@ export interface Profile {
     reviewCustomIntervals?: CustomIntervals | null;
     /** Assuntos importantes/críticos voltam em intervalos menores (padrão: ligado). */
     reviewPriorityBoost?: boolean;
+    /** % de acerto abaixo do qual um assunto é sugerido como difícil (30 a 90, padrão 60). */
+    difficultyThreshold?: number;
 }
 
 export interface ProfilesState {

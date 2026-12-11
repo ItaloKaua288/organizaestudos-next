@@ -31,7 +31,18 @@ export function PriorityMark({ priority, className }: { priority?: TopicPriority
 }
 
 /** Prioridade do assunto: um botão discreto que abre as três opções. Salva ao escolher. */
-export function PriorityPicker({ topicId, priority, compact = false }: { topicId: string; priority?: TopicPriority; compact?: boolean }) {
+export function PriorityPicker({
+    topicId,
+    priority,
+    compact = false,
+    onChange,
+}: {
+    topicId: string;
+    priority?: TopicPriority;
+    compact?: boolean;
+    /** Avisa quando a prioridade foi salva (para quem mostra o valor em outro lugar). */
+    onChange?: (priority: TopicPriority) => void;
+}) {
     const router = useRouter();
     const [value, setValue] = useState<TopicPriority>(priority ?? "NORMAL");
     const [open, setOpen] = useState(false);
@@ -52,6 +63,7 @@ export function PriorityPicker({ topicId, priority, compact = false }: { topicId
                 toastError(describeFailure("Não foi possível salvar a prioridade", result.message), { id: toastId });
                 return;
             }
+            onChange?.(next);
             toast.success(next === "NORMAL" ? "Prioridade removida." : `Marcado como ${priorityLabel(next).toLowerCase()}.`, { id: toastId });
             router.refresh();
         } catch (error) {

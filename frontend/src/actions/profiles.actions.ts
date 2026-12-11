@@ -228,6 +228,35 @@ export async function updateProfileReviewSpacingAction(
     }
 }
 
+/** Define o limite de acerto (30 a 90%) abaixo do qual um assunto é sugerido como difícil. */
+export async function updateProfileDifficultyThresholdAction(profileId: string, threshold: number): Promise<ProfileActionResult> {
+    try {
+        if (!profileId) return { success: false, message: "Perfil inválido." };
+        if (!Number.isInteger(threshold) || threshold < 30 || threshold > 90) {
+            return { success: false, message: "Use um limite de acerto inteiro entre 30% e 90%." };
+        }
+
+        const baseUrl = await getBaseUrl();
+        const headers = await getAuthHeaders();
+
+        const res = await fetch(`${baseUrl}/profiles/${profileId}`, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({ difficultyThreshold: threshold }),
+        });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) return { success: false, message: data.message || "Falha da API ao salvar o limite." };
+
+        revalidateEverything();
+
+        return { success: true, message: "Limite de acerto salvo!", profile: data.profile };
+    } catch (error) {
+        console.error("Erro interno ao salvar o limite de acerto:", error);
+        return { success: false, message: "Ocorreu um erro inesperado." };
+    }
+}
+
 export async function deleteProfileAction(profileId: string): Promise<ProfileActionResult> {
     try {
         const baseUrl = await getBaseUrl();

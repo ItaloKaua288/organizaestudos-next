@@ -15,6 +15,7 @@ import Essay from "../models/essay.model.js";
 import Flashcard from "../models/flashcard.model.js";
 import { clearProfileCache } from "../middleware/profile.js";
 import { parseReviewDailyLimit } from "../utils/reviewLimit.js";
+import { DEFAULT_DIFFICULTY_THRESHOLD, parseDifficultyThreshold } from "../utils/difficulty.js";
 import { normalizeReviewSpacing, parseCustomIntervals, REVIEW_SPACINGS } from "../utils/reviewSpacing.js";
 
 const MAX_PROFILES = 20;
@@ -34,6 +35,8 @@ const present = (profile, subjectsCount = 0) => ({
     reviewCustomIntervals: parseCustomIntervals(profile.reviewCustomIntervals),
     // Assuntos importantes/críticos voltam em intervalos menores na 3ª revisão.
     reviewPriorityBoost: profile.reviewPriorityBoost !== false,
+    // % de acerto abaixo do qual um assunto é sugerido como difícil.
+    difficultyThreshold: parseDifficultyThreshold(profile.difficultyThreshold) ?? DEFAULT_DIFFICULTY_THRESHOLD,
 });
 
 // Converte "AAAA-MM-DD" (ou vazio/null para limpar) em Date. Rejeita datas inexistentes (ex.: 2026-02-31).
@@ -111,9 +114,10 @@ export const updateProfile = async (req, res) => {
         const hasReviewLimit = body.reviewDailyLimit !== undefined;
         const hasSpacing = body.reviewSpacing !== undefined;
         const hasBoost = body.reviewPriorityBoost !== undefined;
+        const hasDifficulty = body.difficultyThreshold !== undefined;
 
         if (!mongoose.isValidObjectId(id)) return res.status(404).json({ success: false, message: "Perfil não encontrado." });
-        if (!hasName && !hasExamDate && !hasReviewLimit && !hasSpacing && !hasBoost) return res.status(400).json({ success: false, message: "Nada para atualizar." });
+        if (!hasName && !hasExamDate && !hasReviewLimit && !hasSpacing && !hasBoost && !hasDifficulty) return res.status(400).json({ success: false, message: "Nada para atualizar." });
 
         let name;
         if (hasName) {
@@ -134,6 +138,10 @@ export const updateProfile = async (req, res) => {
             const parsed = parseReviewDailyLimit(body.reviewDailyLimit);
             if (!parsed.ok) return res.status(400).json({ success: false, message: "O limite diário deve ser um número inteiro de 1 a 200." });
             reviewDailyLimit = parsed.limit;
+        }
+
+        if (hasDifficulty && parseDifficultyThreshold(body.difficultyThreshold) === null) {
+            return res.status(400).json({ success: false, message: "Use um limite de acerto inteiro entre 30% e 90%." });
         }
 
         if (hasBoost && typeof body.reviewPriorityBoost !== "boolean") {
@@ -159,13 +167,14 @@ export const updateProfile = async (req, res) => {
         if (hasExamDate) profile.examDate = examDate;
         if (hasReviewLimit) profile.reviewDailyLimit = reviewDailyLimit;
         if (hasBoost) profile.reviewPriorityBoost = body.reviewPriorityBoost;
+        if (hasDifficulty) profile.difficultyThreshold = body.difficultyThreshold;
         if (hasSpacing) {
             profile.reviewSpacing = body.reviewSpacing;
             if (customIntervals) profile.reviewCustomIntervals = customIntervals;
         }
         await profile.save();
 
-        if ((hasSpacing || hasBoost) && !hasName && !hasExamDate && !hasReviewLimit) {
+        if ((hasSpacing || hasBoost || hasDifficulty) && !hasName && !hasExamDate && !hasReviewLimit) {
             return res.status(200).json({ success: true, message: "Configurações das revisões salvas!", profile: present(profile) });
         }
 

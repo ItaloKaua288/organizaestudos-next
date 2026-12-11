@@ -52,6 +52,13 @@ const profileSchema = new mongoose.Schema({
         type: Boolean,
         default: true
     },
+    // % de acerto abaixo do qual o sistema sugere dar prioridade a um assunto (30 a 90).
+    difficultyThreshold: {
+        type: Number,
+        min: 30,
+        max: 90,
+        default: 60
+    },
     // Critérios de correção das redações deste perfil (nome e nota máxima). Vazio = critérios padrão (Enem).
     essayCriteria: {
         type: [{

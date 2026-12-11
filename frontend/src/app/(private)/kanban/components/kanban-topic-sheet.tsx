@@ -7,6 +7,7 @@ import { getQuestionStatsAction } from "@/actions/questions.actions";
 import { CreateNoteDialog } from "@/components/Create-note-dialog";
 import { QuestionLogDialog } from "@/components/question-log-dialog";
 import { WrongQuestionsSection } from "@/components/wrong-questions";
+import { DifficultyHint } from "@/components/difficulty-hint";
 import { PriorityMark, PriorityPicker } from "@/components/topic-priority";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,7 +17,7 @@ import { recurringIntervals } from "@/lib/review-interval";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
 import type { QuestionEntryInput, QuestionTopicStat } from "@/types/question";
-import type { Topic, TopicStatus } from "@/types/topic";
+import type { Topic, TopicPriority, TopicStatus } from "@/types/topic";
 import { BookText, Check, ClipboardCheck, Download, ExternalLink, FileText, Link2, NotebookPen, RotateCw, StickyNote, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -82,6 +83,8 @@ function TopicDetail({
     const [noteOpen, setNoteOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
     const [wrongPending, setWrongPending] = useState(0);
+    // Prioridade em estado próprio: muda na hora quando é salva aqui (bandeira) ou pela sugestão de dificuldade.
+    const [priority, setPriority] = useState<TopicPriority>(topic.priority ?? "NORMAL");
     // Muda ao registrar questões, para o resumo de "Questões" buscar os números de novo.
     const [questionsVersion, setQuestionsVersion] = useState(0);
 
@@ -122,9 +125,9 @@ function TopicDetail({
 
                 <DialogTitle className="flex items-start gap-2.5 text-xl leading-snug">
                     {manage && !topic.isContainer ? (
-                        <PriorityPicker compact topicId={topic.id} priority={topic.priority} />
+                        <PriorityPicker key={priority} compact topicId={topic.id} priority={priority} onChange={setPriority} />
                     ) : (
-                        <PriorityMark priority={topic.priority} className="mt-1.5" />
+                        <PriorityMark priority={priority} className="mt-1.5" />
                     )}
                     <span className="min-w-0 pt-0.5 wrap-break-word">{title}</span>
                 </DialogTitle>
@@ -134,7 +137,10 @@ function TopicDetail({
             </DialogHeader>
 
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-5">
-                <ReviewsSection topic={topic} manage={manage} wrongPending={wrongPending} />
+                {manage && !topic.isContainer && (
+                    <DifficultyHint topicId={topic.id} priority={priority} onApplied={setPriority} version={questionsVersion} />
+                )}
+                <ReviewsSection topic={{ ...topic, priority }} manage={manage} wrongPending={wrongPending} />
                 <MaterialSection topic={topic} manage={manage} onSubjectPage={onSubjectPage} />
                 <QuestionsSection topicId={topic.id} version={questionsVersion} />
                 <WrongQuestionsSection topicId={topic.id} topicTitle={title} onPendingChange={setWrongPending} />

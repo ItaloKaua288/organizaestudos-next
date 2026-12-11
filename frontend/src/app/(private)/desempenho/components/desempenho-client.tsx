@@ -52,7 +52,9 @@ import { ProgressToExam, ScoreRuler } from "./exam-visuals";
 import { useLocalSetting } from "./local-setting";
 import { useExamSize } from "./exam-size";
 import { ScoreRing } from "./score-ring";
+import { DifficultyBoard } from "./difficulty-board";
 import { TargetProvider, useTargetStorage } from "./target";
+import type { DifficultyState } from "@/types/difficulty";
 import { HitsMiniBar, Sparkline, TrendChip, ZoomBar, axisMinFor, buildSubjectInsights, formatTime, groupRecentByDay } from "./subject-visuals";
 import { StudyHeatmap } from "./study-heatmap";
 import { TopicTrendChart, TopicVerdictChip, analyzeTopic } from "./topic-trend";
@@ -63,7 +65,11 @@ type DesempenhoClientProps = {
     /** Dia da prova do perfil ativo (AAAA-MM-DD) ou null. */
     examDate: string | null;
     /** Aba aberta ao entrar (ex.: vindo de um link do painel do assunto). */
-    initialTab?: "resumo" | "materias" | "prova" | "erradas";
+    initialTab?: "resumo" | "materias" | "prova" | "dificuldade" | "erradas";
+    /** Assuntos com sinais de dificuldade no perfil ativo. */
+    difficulty: DifficultyState;
+    /** Perfil ativo (guarda o limite de acerto da dificuldade). */
+    profileId: string | null;
     /** Assunto para filtrar a aba de questões erradas. */
     initialTopicId?: string;
 };
@@ -81,7 +87,7 @@ function Dot({ color }: { color: string }) {
     return <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
 }
 
-export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId }: DesempenhoClientProps) {
+export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId, difficulty, profileId }: DesempenhoClientProps) {
     const router = useRouter();
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
@@ -91,7 +97,7 @@ export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId }
     const [wrongTopicId, setWrongTopicId] = useState("");
     const [sort, setSort] = useState<SubjectSort>("weakest");
     const [query, setQuery] = useState("");
-    const [tab, setTab] = useState<"resumo" | "materias" | "prova" | "erradas">(initialTab ?? "resumo");
+    const [tab, setTab] = useState<"resumo" | "materias" | "prova" | "dificuldade" | "erradas">(initialTab ?? "resumo");
     const [chartSubjectId, setChartSubjectId] = useState("");
     const [openTopicCharts, setOpenTopicCharts] = useState<Record<string, boolean>>({});
     const [examSize, setExamSize] = useExamSize();
@@ -297,8 +303,8 @@ export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId }
         <TargetProvider value={target}>
         <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div role="tablist" aria-label="Seções do desempenho" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-foreground/4 p-1 text-sm sm:inline-grid sm:w-auto sm:grid-cols-4">
-                    {([["resumo", "Resumo"], ["materias", "Matérias e registros"], ["prova", "Prova"], ["erradas", "Questões erradas"]] as const).map(([key, label]) => (
+                <div role="tablist" aria-label="Seções do desempenho" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-foreground/4 p-1 text-sm sm:inline-grid sm:w-auto sm:grid-cols-5">
+                    {([["resumo", "Resumo"], ["materias", "Matérias e registros"], ["prova", "Prova"], ["dificuldade", "Dificuldades"], ["erradas", "Questões erradas"]] as const).map(([key, label]) => (
                         <button
                             key={key}
                             type="button"
@@ -948,6 +954,12 @@ export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId }
                     </Card>
                 )}
             </div>
+
+            {tab === "dificuldade" && (
+                <div role="tabpanel" id="panel-dificuldade" aria-labelledby="tab-dificuldade" className="grid grid-cols-1 gap-4">
+                    <DifficultyBoard difficulty={difficulty} profileId={profileId} />
+                </div>
+            )}
 
             {tab === "erradas" && (
                 <div role="tabpanel" id="panel-erradas" aria-labelledby="tab-erradas" className="grid grid-cols-1 gap-4 lg:grid-cols-3">
