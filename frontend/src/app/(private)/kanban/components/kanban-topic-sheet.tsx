@@ -4,6 +4,7 @@ import { createQuestionLogsAction } from "@/actions/questions.actions";
 import { changeReviewStatus, type ReviewPerformance } from "@/actions/review.actions";
 import { deleteAttachAction, openTopicAttachmentAction } from "@/actions/topics.actions";
 import { getQuestionStatsAction } from "@/actions/questions.actions";
+import { AddFlashcardDialog } from "@/components/add-flashcard-dialog";
 import { CreateNoteDialog } from "@/components/Create-note-dialog";
 import { QuestionLogDialog } from "@/components/question-log-dialog";
 import { WrongQuestionsSection } from "@/components/wrong-questions";
@@ -18,7 +19,7 @@ import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
 import type { QuestionEntryInput, QuestionTopicStat } from "@/types/question";
 import type { Topic, TopicPriority, TopicStatus } from "@/types/topic";
-import { BookText, Check, ClipboardCheck, Download, ExternalLink, FileText, Link2, NotebookPen, RotateCw, StickyNote, Trash2 } from "lucide-react";
+import { BookText, Check, ClipboardCheck, Layers, Download, ExternalLink, FileText, Link2, NotebookPen, RotateCw, StickyNote, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -81,6 +82,7 @@ function TopicDetail({
     const subject = topic.subject;
     const [questionsOpen, setQuestionsOpen] = useState(false);
     const [noteOpen, setNoteOpen] = useState(false);
+    const [flashOpen, setFlashOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
     const [wrongPending, setWrongPending] = useState(0);
     // Prioridade em estado próprio: muda na hora quando é salva aqui (bandeira) ou pela sugestão de dificuldade.
@@ -147,14 +149,18 @@ function TopicDetail({
             </div>
 
             <footer className="flex shrink-0 flex-col gap-2 border-t px-5 py-4">
-                <div className="grid grid-cols-2 gap-2">
-                    <Button type="button" variant="secondary" size="sm" onClick={() => setQuestionsOpen(true)}>
+                <div className="grid grid-cols-3 gap-2">
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setQuestionsOpen(true)}>
                         <ClipboardCheck aria-hidden />
-                        Registrar questões
+                        <span className="truncate">Questões</span>
                     </Button>
-                    <Button type="button" variant="secondary" size="sm" onClick={() => setNoteOpen(true)}>
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setNoteOpen(true)}>
                         <StickyNote aria-hidden />
-                        Nova anotação
+                        <span className="truncate">Anotação</span>
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setFlashOpen(true)}>
+                        <Layers aria-hidden />
+                        <span className="truncate">Flashcard</span>
                     </Button>
                 </div>
                 <div className={cn("grid gap-2 border-t border-border pt-3", onSubjectPage ? "grid-cols-1" : "grid-cols-2")}>
@@ -183,6 +189,16 @@ function TopicDetail({
                 isBusy={isBusy}
                 onSubmit={registerQuestions}
             />
+
+            {flashOpen && (
+                <AddFlashcardDialog
+                    open
+                    onOpenChange={setFlashOpen}
+                    subjectTitle={subject.title}
+                    subjectColor={subject.color}
+                    topicTitle={title}
+                />
+            )}
 
             {noteOpen && (
                 <CreateNoteDialog
