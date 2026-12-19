@@ -146,7 +146,7 @@ function TopicDetail({
                 <WrongQuestionsSection topicId={topic.id} topicTitle={title} onPendingChange={setWrongPending} />
             </div>
 
-            <footer className="flex shrink-0 flex-col gap-3 border-t px-5 py-4">
+            <footer className="flex shrink-0 flex-col gap-2 border-t px-5 py-4">
                 <div className="grid grid-cols-2 gap-2">
                     <Button type="button" variant="secondary" size="sm" onClick={() => setQuestionsOpen(true)}>
                         <ClipboardCheck aria-hidden />
@@ -157,17 +157,17 @@ function TopicDetail({
                         Nova anotação
                     </Button>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                {!onSubjectPage && (
-                    <Link href={`/materias/${subject.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                        <BookText aria-hidden />
-                        Abrir matéria
+                <div className={cn("grid gap-2 border-t border-border pt-3", onSubjectPage ? "grid-cols-1" : "grid-cols-2")}>
+                    {!onSubjectPage && (
+                        <Link href={`/materias/${subject.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 justify-center")}>
+                            <BookText aria-hidden />
+                            <span className="truncate">Abrir matéria</span>
+                        </Link>
+                    )}
+                    <Link href={`/notas/${subject.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 justify-center")}>
+                        <NotebookPen aria-hidden />
+                        <span className="truncate">Anotações da matéria</span>
                     </Link>
-                )}
-                <Link href={`/notas/${subject.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                    <NotebookPen aria-hidden />
-                    Anotações da matéria
-                </Link>
                 </div>
             </footer>
 
