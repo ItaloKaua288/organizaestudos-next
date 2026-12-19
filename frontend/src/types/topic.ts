@@ -39,6 +39,8 @@ export interface Topic {
     reviewSpacing?: ReviewSpacing;
     /** Dias de cada avaliação quando o modo é personalizado. */
     reviewCustom?: CustomIntervals | null;
+    /** Data da última revisão concluída (ISO); null se nunca revisou. */
+    lastReviewedAt?: string | null;
     /** Ênfase do assunto; ausente = NORMAL. */
     priority?: TopicPriority;
     /** false quando o perfil desligou o encurtamento das revisões de assuntos prioritários. */

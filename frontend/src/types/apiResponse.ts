@@ -46,6 +46,7 @@ interface ApiTopic {
     review2_concluded: boolean
     review3_concluded: boolean
     review3_interval?: number
+    reviewLog?: { at?: string }[]
     priority?: "NORMAL" | "IMPORTANTE" | "CRITICO"
     link: string | null
     attachments: Attachment[]

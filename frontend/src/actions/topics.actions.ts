@@ -1,5 +1,6 @@
 "use server";
 
+import { lastReviewedAtOf } from "@/lib/last-studied";
 import { getAuthHeaders, getBaseUrl } from "@/lib/api.utils";
 import { getActiveReviewSpacing } from "./profiles.actions";
 import { fixEncoding } from "@/lib/text";
@@ -93,6 +94,7 @@ export async function getTopicsAction(options?: { rawTitles?: boolean; includeCo
                 reviewSpacing,
                 reviewCustom,
                 reviewBoost,
+                lastReviewedAt: lastReviewedAtOf(topic.reviewLog),
                 priority: topic.priority ?? "NORMAL",
                 attachments: topic.attachments.map(attachment => ({
                     ...attachment,

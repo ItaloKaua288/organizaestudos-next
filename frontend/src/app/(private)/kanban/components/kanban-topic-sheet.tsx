@@ -13,13 +13,15 @@ import { PriorityMark, PriorityPicker } from "@/components/topic-priority";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { downloadTopicAttachment } from "@/lib/download-attachment";
+import { formatRelativeTime } from "@/lib/relative-time";
+import { lastStudiedAt } from "@/lib/last-studied";
 import { getDueReview } from "@/lib/review-due";
 import { recurringIntervals } from "@/lib/review-interval";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
 import type { QuestionEntryInput, QuestionTopicStat } from "@/types/question";
 import type { Topic, TopicPriority, TopicStatus } from "@/types/topic";
-import { BookText, Check, ClipboardCheck, Layers, Download, ExternalLink, FileText, Link2, NotebookPen, RotateCw, StickyNote, Trash2 } from "lucide-react";
+import { BookText, Check, ClipboardCheck, Clock, Layers, Download, ExternalLink, FileText, Link2, NotebookPen, RotateCw, StickyNote, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -142,6 +144,7 @@ function TopicDetail({
                 {manage && !topic.isContainer && (
                     <DifficultyHint topicId={topic.id} priority={priority} onApplied={setPriority} version={questionsVersion} />
                 )}
+                <LastStudied topic={topic} version={questionsVersion} />
                 <ReviewsSection topic={{ ...topic, priority }} manage={manage} wrongPending={wrongPending} />
                 <MaterialSection topic={topic} manage={manage} onSubjectPage={onSubjectPage} />
                 <QuestionsSection topicId={topic.id} version={questionsVersion} />
@@ -624,6 +627,40 @@ let cachedStats: Awaited<ReturnType<typeof getQuestionStatsAction>> | null = nul
 
 const findStat = (stats: NonNullable<typeof cachedStats>, topicId: string): QuestionTopicStat | null =>
     stats.subjects.flatMap((subject) => subject.topics).find((item) => item.id === topicId) ?? null;
+
+/** Quando o assunto foi estudado pela última vez: a revisão ou a questão mais recente. */
+function LastStudied({ topic, version }: { topic: Topic; version: number }) {
+    const [answeredAt, setAnsweredAt] = useState<string | null>(() => (cachedStats ? findStat(cachedStats, topic.id)?.lastAnsweredAt ?? null : null));
+
+    useEffect(() => {
+        let cancelled = false;
+        getQuestionStatsAction()
+            .then((stats) => {
+                cachedStats = stats;
+                if (!cancelled) setAnsweredAt(findStat(stats, topic.id)?.lastAnsweredAt ?? null);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [topic.id, version]);
+
+    const at = lastStudiedAt(topic.lastReviewedAt, answeredAt);
+    const date = at ? new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(at)) : null;
+
+    return (
+        <p className="-mb-2 flex items-center gap-2 text-sm text-muted-foreground">
+            <Clock className="size-4 shrink-0" aria-hidden />
+            {at ? (
+                <span>
+                    Último estudo <span className="font-medium text-foreground">{formatRelativeTime(at)}</span> · {date}
+                </span>
+            ) : (
+                <span>Ainda sem estudo registrado (nenhuma revisão ou questão).</span>
+            )}
+        </p>
+    );
+}
 
 function QuestionsSection({ topicId, version }: { topicId: string; version: number }) {
     const [state, setState] = useState<QuestionsState>(() => (cachedStats ? { phase: "ready", stat: findStat(cachedStats, topicId) } : { phase: "loading" }));
