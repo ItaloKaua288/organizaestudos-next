@@ -4,12 +4,13 @@ import { createEssayAction, deleteEssayAction, updateEssayAction, updateEssayCri
 import { getLevel } from "@/app/(private)/desempenho/components/performance-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { describeFailure, toastError, toastUndo } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
 import { Essay, EssayCriterionDefinition, EssayInput, EssaysState } from "@/types/essay";
 import { EssaySkeleton } from "@/types/essaySkeleton";
 import { Repertoire } from "@/types/repertoire";
-import { ChevronDown, Clock, FileText, ListChecks, PenLine, Pencil, Plus, Rows3, Settings2, Trash2 } from "lucide-react";
+import { ChevronRight, Clock, FileText, ListChecks, PenLine, Pencil, Plus, Rows3, Settings2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
@@ -34,106 +35,149 @@ function Stat({ label, value, hint, valueClass }: { label: string; value: string
     );
 }
 
-function EssayCard({ essay, onEdit, onDelete, disabled }: { essay: Essay; onEdit: () => void; onDelete: () => void; disabled: boolean }) {
-    const [open, setOpen] = useState(false);
+/** Linha compacta da lista: tema, data e nota. Os detalhes abrem ao clicar. */
+function EssayRow({ essay, onOpen }: { essay: Essay; onOpen: () => void }) {
     const level = getLevel(essay.percent);
-    const hasDetails = essay.text.trim() !== "" || essay.notes.trim() !== "";
+    // Critério com a menor nota (em % do máximo): onde focar na próxima redação.
+    const weakest = essay.criteria.reduce<Essay["criteria"][number] | null>((low, c) => {
+        const pct = c.max > 0 ? c.score / c.max : 1;
+        const lowPct = low && low.max > 0 ? low.score / low.max : 2;
+        return pct < lowPct ? c : low;
+    }, null);
 
     return (
-        <Card size="sm">
-            <CardContent className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                    <div className="min-w-0 flex-1">
-                        <h3 className="text-base font-semibold leading-snug text-balance">{essay.theme}</h3>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                            <span>{formatDay(essay.writtenAt)}</span>
-                            {essay.durationMinutes !== null && (
-                                <span className="flex items-center gap-1"><Clock className="size-3" aria-hidden /> {formatDuration(essay.durationMinutes)}</span>
-                            )}
-                            {essay.lines !== null && (
-                                <span className="flex items-center gap-1"><Rows3 className="size-3" aria-hidden /> {essay.lines} {essay.lines === 1 ? "linha" : "linhas"}</span>
-                            )}
+        <li>
+            <button
+                type="button"
+                onClick={onOpen}
+                aria-label={`Ver redação: ${essay.theme}`}
+                className="flex w-full cursor-pointer items-center gap-4 rounded-2xl border border-border bg-foreground/4 px-4 py-3 text-left transition-colors hover:bg-foreground/8 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+            >
+                <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 text-sm font-medium leading-snug text-balance">{essay.theme}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                        <span>{formatDay(essay.writtenAt)}</span>
+                        {essay.durationMinutes !== null && <span className="flex items-center gap-1"><Clock className="size-3" aria-hidden /> {formatDuration(essay.durationMinutes)}</span>}
+                        {essay.lines !== null && <span className="flex items-center gap-1"><Rows3 className="size-3" aria-hidden /> {essay.lines} {essay.lines === 1 ? "linha" : "linhas"}</span>}
+                    </p>
+                    {weakest && (
+                        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="shrink-0">Menor nota:</span>
+                            <span className="truncate text-foreground/80">{weakest.name}</span>
+                            <span className="shrink-0 tabular-nums">({formatScore(weakest.score)}/{formatScore(weakest.max)})</span>
                         </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <div className="text-right">
-                            <p className="text-2xl font-semibold leading-none tabular-nums">
-                                <span className={level.text}>{formatScore(essay.totalScore)}</span>
-                                <span className="text-sm font-normal text-muted-foreground"> / {formatScore(essay.maxScore)}</span>
-                            </p>
-                            <p className={cn("mt-1 text-xs font-medium tabular-nums", level.text)}>{formatPercent(essay.percent)}</p>
-                        </div>
-                        <div className="flex items-center">
-                            <Button type="button" variant="ghost" size="icon-sm" onClick={onEdit} disabled={disabled} aria-label={`Editar redação: ${essay.theme}`} title="Editar">
-                                <Pencil className="size-4" />
-                            </Button>
-                            <Button type="button" variant="ghost" size="icon-sm" onClick={onDelete} disabled={disabled} aria-label={`Excluir redação: ${essay.theme}`} title="Excluir" className="hover:text-destructive">
-                                <Trash2 className="size-4" />
-                            </Button>
-                        </div>
-                    </div>
+                    )}
                 </div>
 
-                <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-                    {essay.criteria.map((criterion) => {
-                        const percent = criterion.max > 0 ? Math.round((criterion.score / criterion.max) * 10000) / 100 : 0;
-                        const criterionLevel = getLevel(percent);
-                        return (
-                            <li key={criterion.name} className="flex flex-col gap-1">
-                                <div className="flex items-baseline justify-between gap-2 text-xs">
-                                    <span className="min-w-0 truncate text-muted-foreground">{criterion.name}</span>
-                                    <span className="shrink-0 tabular-nums">
-                                        <span className="font-medium">{formatScore(criterion.score)}</span>
-                                        <span className="text-muted-foreground"> / {formatScore(criterion.max)}</span>
-                                    </span>
-                                </div>
-                                <div className="h-1.5 overflow-hidden rounded-full bg-foreground/10" role="img" aria-label={`${criterion.name}: ${formatPercent(round1(percent))}`}>
-                                    <div className={cn("h-full rounded-full", criterionLevel.bar)} style={{ width: `${percent}%` }} />
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ul>
-
-                {essay.errors.length > 0 && (
-                    <ul className="flex flex-wrap gap-1.5" aria-label="Erros observados">
-                        {essay.errors.map((error) => (
-                            <li key={error} className="rounded-full bg-red-500/12 px-2 py-0.5 text-xs text-red-700 dark:text-red-300">{error}</li>
-                        ))}
-                    </ul>
-                )}
-
-                {hasDetails && (
-                    <div>
-                        <button
-                            type="button"
-                            onClick={() => setOpen((value) => !value)}
-                            aria-expanded={open}
-                            className="flex items-center gap-1 rounded-md text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-                        >
-                            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
-                            {open ? "Ocultar texto e observações" : "Ver texto e observações"}
-                        </button>
-                        {open && (
-                            <div className="mt-3 flex flex-col gap-3">
-                                {essay.notes.trim() !== "" && (
-                                    <div className="rounded-xl bg-foreground/5 p-3">
-                                        <p className="mb-1 text-xs font-medium text-muted-foreground">Observações</p>
-                                        <p className="whitespace-pre-wrap text-sm">{essay.notes}</p>
-                                    </div>
-                                )}
-                                {essay.text.trim() !== "" && (
-                                    <div className="rounded-xl bg-foreground/5 p-3">
-                                        <p className="mb-1 text-xs font-medium text-muted-foreground">Texto</p>
-                                        <p className="max-h-96 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed">{essay.text}</p>
-                                    </div>
-                                )}
-                            </div>
-                        )}
+                <div className="w-28 shrink-0 text-right">
+                    <p className="text-lg font-semibold leading-none tabular-nums">
+                        <span className={level.text}>{formatScore(essay.totalScore)}</span>
+                        <span className="text-xs font-normal text-muted-foreground"> / {formatScore(essay.maxScore)}</span>
+                    </p>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-foreground/10" aria-hidden>
+                        <div className={cn("h-full rounded-full", level.bar)} style={{ width: `${Math.min(100, essay.percent)}%` }} />
                     </div>
+                    <p className={cn("mt-1 text-xs font-medium tabular-nums", level.text)}>{formatPercent(essay.percent)}</p>
+                </div>
+
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </button>
+        </li>
+    );
+}
+
+/** Tudo de uma redação em uma janela: nota, critérios, erros, observações e texto. */
+function EssayDetail({ essay, onClose, onEdit, onDelete, disabled }: { essay: Essay | null; onClose: () => void; onEdit: (essay: Essay) => void; onDelete: (essay: Essay) => void; disabled: boolean }) {
+    // Guarda a última redação para o conteúdo não sumir durante a animação de fechar.
+    const [shown, setShown] = useState<Essay | null>(essay);
+    if (essay && essay !== shown) setShown(essay);
+    const current = essay ?? shown;
+    const level = current ? getLevel(current.percent) : null;
+
+    return (
+        <Dialog open={essay !== null} onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="flex max-h-[90dvh] w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+                {current && level && (
+                    <>
+                        <DialogHeader className="shrink-0 gap-2 border-b px-5 py-4 pr-12">
+                            <DialogTitle className="text-lg leading-snug text-balance">{current.theme}</DialogTitle>
+                            <DialogDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                <span>{formatDay(current.writtenAt)}</span>
+                                {current.durationMinutes !== null && <span className="flex items-center gap-1"><Clock className="size-3" aria-hidden /> {formatDuration(current.durationMinutes)}</span>}
+                                {current.lines !== null && <span className="flex items-center gap-1"><Rows3 className="size-3" aria-hidden /> {current.lines} {current.lines === 1 ? "linha" : "linhas"}</span>}
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-5">
+                            <div className="flex items-baseline gap-3">
+                                <p className="text-4xl font-semibold leading-none tabular-nums">
+                                    <span className={level.text}>{formatScore(current.totalScore)}</span>
+                                    <span className="text-lg font-normal text-muted-foreground"> / {formatScore(current.maxScore)}</span>
+                                </p>
+                                <p className={cn("text-sm font-medium tabular-nums", level.text)}>{formatPercent(current.percent)}</p>
+                            </div>
+
+                            <section>
+                                <h4 className="mb-2 text-sm font-medium">Critérios</h4>
+                                <ul className="flex flex-col gap-3">
+                                    {current.criteria.map((criterion) => {
+                                        const percent = criterion.max > 0 ? Math.round((criterion.score / criterion.max) * 10000) / 100 : 0;
+                                        return (
+                                            <li key={criterion.name} className="flex flex-col gap-1">
+                                                <div className="flex items-baseline justify-between gap-3 text-sm">
+                                                    <span className="min-w-0 text-balance">{criterion.name}</span>
+                                                    <span className="shrink-0 tabular-nums">
+                                                        <span className="font-medium">{formatScore(criterion.score)}</span>
+                                                        <span className="text-muted-foreground"> / {formatScore(criterion.max)}</span>
+                                                    </span>
+                                                </div>
+                                                <div className="h-2 overflow-hidden rounded-full bg-foreground/10" role="img" aria-label={`${criterion.name}: ${formatPercent(round1(percent))}`}>
+                                                    <div className={cn("h-full rounded-full", getLevel(percent).bar)} style={{ width: `${percent}%` }} />
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </section>
+
+                            {current.errors.length > 0 && (
+                                <section>
+                                    <h4 className="mb-2 text-sm font-medium">Erros observados</h4>
+                                    <ul className="flex flex-wrap gap-1.5">
+                                        {current.errors.map((error) => (
+                                            <li key={error} className="rounded-full bg-red-500/12 px-2.5 py-0.5 text-xs text-red-700 dark:text-red-300">{error}</li>
+                                        ))}
+                                    </ul>
+                                </section>
+                            )}
+
+                            {current.notes.trim() !== "" && (
+                                <section>
+                                    <h4 className="mb-2 text-sm font-medium">Observações</h4>
+                                    <p className="whitespace-pre-wrap rounded-xl bg-foreground/5 p-3 text-sm">{current.notes}</p>
+                                </section>
+                            )}
+
+                            {current.text.trim() !== "" && (
+                                <section>
+                                    <h4 className="mb-2 text-sm font-medium">Texto</h4>
+                                    <p className="whitespace-pre-wrap rounded-xl bg-foreground/5 p-3 text-sm leading-relaxed">{current.text}</p>
+                                </section>
+                            )}
+                        </div>
+
+                        <footer className="flex shrink-0 items-center justify-between gap-2 border-t px-5 py-3">
+                            <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => onDelete(current)} className="text-destructive hover:text-destructive">
+                                <Trash2 className="size-4" /> Excluir
+                            </Button>
+                            <Button type="button" size="sm" disabled={disabled} onClick={() => onEdit(current)}>
+                                <Pencil className="size-4" /> Editar
+                            </Button>
+                        </footer>
+                    </>
                 )}
-            </CardContent>
-        </Card>
+            </DialogContent>
+        </Dialog>
     );
 }
 
@@ -142,6 +186,7 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
     const { essays, criteria, isDefaultCriteria } = state;
 
     const [editing, setEditing] = useState<Essay | null>(null);
+    const [viewing, setViewing] = useState<Essay | null>(null);
     const [essayDialogOpen, setEssayDialogOpen] = useState(false);
     const [criteriaOpen, setCriteriaOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
@@ -300,11 +345,11 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
                         />
                     </div>
 
-                    <div className="flex flex-col gap-3">
+                    <ul className="flex flex-col gap-2">
                         {essays.map((essay) => (
-                            <EssayCard key={essay.id} essay={essay} disabled={isBusy} onEdit={() => openEdit(essay)} onDelete={() => void handleDelete(essay)} />
+                            <EssayRow key={essay.id} essay={essay} onOpen={() => setViewing(essay)} />
                         ))}
-                    </div>
+                    </ul>
                     </>
                     )}
                 </>
@@ -326,6 +371,19 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
                 </Card>
             ))}
 
+            <EssayDetail
+                essay={viewing}
+                disabled={isBusy}
+                onClose={() => setViewing(null)}
+                onEdit={(essay) => {
+                    setViewing(null);
+                    openEdit(essay);
+                }}
+                onDelete={(essay) => {
+                    setViewing(null);
+                    void handleDelete(essay);
+                }}
+            />
             <EssayDialog open={essayDialogOpen} onOpenChange={setEssayDialogOpen} essay={editing} criteria={criteria} isBusy={isBusy} onSubmit={(input) => void handleSubmit(input)} />
             <CriteriaDialog open={criteriaOpen} onOpenChange={setCriteriaOpen} criteria={criteria} isBusy={isBusy} onSave={(next) => void handleSaveCriteria(next)} />
         </div>

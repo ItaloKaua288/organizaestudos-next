@@ -199,7 +199,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
 
                 <div className="flex flex-col gap-1.5">
                     <Label htmlFor="essay-notes">Observações do corretor (opcional)</Label>
-                    <Textarea id="essay-notes" value={notes} maxLength={2000} rows={3} placeholder="Feedback, pontos a melhorar, erros marcados…" onChange={(event) => setNotes(event.target.value)} />
+                    <Textarea id="essay-notes" value={notes} maxLength={10000} rows={6} placeholder="Feedback, pontos a melhorar, erros marcados…" onChange={(event) => setNotes(event.target.value)} />
                 </div>
 
                 <div className="flex flex-col gap-1.5">

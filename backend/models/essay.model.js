@@ -34,7 +34,7 @@ const essaySchema = new mongoose.Schema({
     maxScore: { type: Number, required: true, min: 0.5 },
     // Texto da redação e observações/feedback do corretor.
     text: { type: String, default: "", maxlength: [20000, "O texto não pode exceder 20.000 caracteres"] },
-    notes: { type: String, default: "", trim: true, maxlength: [2000, "As observações não podem exceder 2.000 caracteres"] }
+    notes: { type: String, default: "", trim: true, maxlength: [10000, "As observações não podem exceder 10.000 caracteres"] }
 }, { timestamps: true });
 
 essaySchema.index({ user_id: 1, profile_id: 1, writtenAt: -1 });

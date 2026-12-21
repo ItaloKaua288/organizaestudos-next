@@ -123,7 +123,7 @@ function parseEssayBody(body) {
     const text = typeof body?.text === "string" ? body.text : "";
     if (text.length > 20000) return { error: "O texto não pode exceder 20.000 caracteres." };
     const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
-    if (notes.length > 2000) return { error: "As observações não podem exceder 2.000 caracteres." };
+    if (notes.length > 10000) return { error: "As observações não podem exceder 10.000 caracteres." };
 
     const parsedErrors = parseErrors(body?.errors);
     if (parsedErrors.error) return { error: parsedErrors.error };

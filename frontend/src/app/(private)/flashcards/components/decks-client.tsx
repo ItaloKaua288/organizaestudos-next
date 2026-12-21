@@ -123,7 +123,7 @@ export function DecksClient({ decks }: { decks: Deck[] }) {
                     </p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {decks.map((deck) => (
                         <DeckCard key={deck.id} deck={deck} />
                     ))}
@@ -133,45 +133,77 @@ export function DecksClient({ decks }: { decks: Deck[] }) {
     );
 }
 
-function DeckCard({ deck }: { deck: Deck }) {
-    const canStudy = hasCardsToStudy(deck.counts);
+/** Verso de uma carta de baralho: fundo na cor do baralho, trama em losangos e moldura interna. */
+function CardBack({ color, className, style, children }: { color: string; className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
+    const dark = `color-mix(in oklab, ${color} 55%, black)`;
+    const light = `color-mix(in oklab, ${color} 80%, white)`;
 
     return (
-        <article className="glass flex flex-col gap-4 rounded-2xl p-5">
-            <div className="flex min-w-0 items-start gap-3">
-                <span className="mt-1.5 inline-block size-3 shrink-0 rounded-full" style={{ backgroundColor: deck.color }} aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                    <Link href={`/flashcards/${deck.id}`} className="block truncate font-medium hover:text-primary hover:underline">
-                        {deck.name}
-                    </Link>
-                    <p className="line-clamp-2 min-h-8 text-xs text-muted-foreground">
-                        {deck.description || `${deck.counts.total} ${deck.counts.total === 1 ? "cartão" : "cartões"}`}
-                    </p>
-                </div>
+        <div
+            aria-hidden={children ? undefined : true}
+            className={cn("absolute inset-0 rounded-xl border-[3px] border-white bg-clip-padding shadow-md", className)}
+            style={{
+                backgroundColor: color,
+                backgroundImage: `repeating-linear-gradient(45deg, ${dark} 0 1px, transparent 1px 9px), repeating-linear-gradient(-45deg, ${dark} 0 1px, transparent 1px 9px), linear-gradient(145deg, ${light}, ${color} 55%, ${dark})`,
+                ...style,
+            }}
+        >
+            <div className="absolute inset-1.5 rounded-lg border border-white/70" />
+            {children}
+        </div>
+    );
+}
+
+function DeckCard({ deck }: { deck: Deck }) {
+    const canStudy = hasCardsToStudy(deck.counts);
+    const total = deck.counts.total;
+    const stack = total >= 10 ? 3 : total >= 2 ? 2 : total === 1 ? 1 : 0;
+
+    return (
+        <article className="glass group flex flex-col items-center gap-4 rounded-2xl p-5">
+            {/* Baralho: cartas empilhadas, levemente giradas; a de cima mostra a contagem. */}
+            <Link href={`/flashcards/${deck.id}`} aria-label={`Abrir o baralho ${deck.name}`} className="relative mt-1 block h-36 w-26 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                {stack >= 3 && <CardBack color={deck.color} className="origin-bottom -rotate-9 transition-transform duration-300 group-hover:-rotate-14" />}
+                {stack >= 2 && <CardBack color={deck.color} className="origin-bottom rotate-6 transition-transform duration-300 group-hover:rotate-10" />}
+                <CardBack color={deck.color} className="transition-transform duration-300 group-hover:-translate-y-1" style={{ boxShadow: "0 6px 14px rgb(0 0 0 / 0.35)" }}>
+                    <div className="absolute inset-0 grid place-items-center">
+                        <span className="grid size-14 place-items-center rounded-full border-2 border-white/80 bg-black/25 text-white backdrop-blur-[1px]">
+                            <span className="flex flex-col items-center leading-none">
+                                <Layers className="mb-0.5 size-4" aria-hidden="true" />
+                                <span className="text-base font-bold tabular-nums">{total}</span>
+                            </span>
+                        </span>
+                    </div>
+                </CardBack>
+            </Link>
+
+            <div className="min-w-0 max-w-full text-center">
+                <Link href={`/flashcards/${deck.id}`} className="block truncate font-medium hover:text-primary hover:underline">
+                    {deck.name}
+                </Link>
+                <p className="text-xs text-muted-foreground">{total} {total === 1 ? "carta" : "cartas"}</p>
             </div>
 
-            <div className="flex items-end justify-between gap-3">
-                <DeckCountsBadges counts={deck.counts} />
+            <DeckCountsBadges counts={deck.counts} />
 
-                <div className="flex items-center gap-1.5">
-                    <Link
-                        href={`/flashcards/${deck.id}`}
-                        title="Gerenciar cartões"
-                        aria-label="Gerenciar cartões"
-                        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-                    >
-                        <Settings2 />
+            <div className="flex items-center gap-1.5">
+                <Link
+                    href={`/flashcards/${deck.id}`}
+                    title="Gerenciar cartões"
+                    aria-label="Gerenciar cartões"
+                    className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+                >
+                    <Settings2 />
+                </Link>
+                {canStudy ? (
+                    <Link href={`/flashcards/${deck.id}/estudar`} className={cn(buttonVariants({ size: "sm" }))}>
+                        <Play /> Estudar
                     </Link>
-                    {canStudy ? (
-                        <Link href={`/flashcards/${deck.id}/estudar`} className={cn(buttonVariants({ size: "sm" }))}>
-                            <Play /> Estudar
-                        </Link>
-                    ) : (
-                        <Button size="sm" variant="outline" disabled>
-                            {deck.counts.total === 0 ? "Sem cartões" : "Em dia"}
-                        </Button>
-                    )}
-                </div>
+                ) : (
+                    <Button size="sm" variant="outline" disabled>
+                        {total === 0 ? "Sem cartões" : "Em dia"}
+                    </Button>
+                )}
             </div>
         </article>
     );
