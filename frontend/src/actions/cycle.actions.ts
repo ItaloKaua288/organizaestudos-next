@@ -245,6 +245,24 @@ export async function cancelCycleSessionAction(sessionId: string, lap: number) {
     return runCycleAction("POST", "/sessions/cancel", { sessionId, lap }, "Falha ao cancelar a sessão.");
 }
 
+/** Desfaz a última sessão concluída ou pulada (também reverte as questões e o assunto marcados por ela). */
+export async function undoCycleSessionAction() {
+    const result = await runCycleAction("POST", "/sessions/undo", {}, "Falha ao desfazer a sessão.");
+
+    if (result.success) {
+        updateTag("topics");
+        revalidatePath("/desempenho");
+        revalidatePath("/cronograma");
+        revalidatePath("/materias");
+        revalidatePath("/materias/[id]", "page");
+        revalidatePath("/kanban");
+        revalidatePath("/revisoes");
+        revalidatePath("/");
+    }
+
+    return result;
+}
+
 export async function restartCycleLapAction() {
     return runCycleAction("POST", "/restart-lap", {}, "Falha ao reiniciar a volta.");
 }

@@ -7,6 +7,7 @@ import {
     completeSession,
     skipSession,
     cancelSession,
+    undoLastSession,
     restartLap,
     listCycles,
     createCycle,
@@ -27,6 +28,7 @@ router.post('/sessions/start', verifyToken, startSession)
 router.post('/sessions/complete', verifyToken, completeSession)
 router.post('/sessions/skip', verifyToken, skipSession)
 router.post('/sessions/cancel', verifyToken, cancelSession)
+router.post('/sessions/undo', verifyToken, undoLastSession)
 router.post('/restart-lap', verifyToken, restartLap)
 
 export default router;

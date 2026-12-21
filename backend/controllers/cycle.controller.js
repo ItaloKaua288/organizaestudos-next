@@ -157,9 +157,16 @@ const buildView = async (cycle, subjectMap) => {
         .limit(20)
         .lean();
 
+    // Última sessão finalizada que ainda pode ser desfeita (mesma volta ou a volta anterior, se a nova ainda está zerada).
+    const latest = history[0];
+    const canUndo = !!latest
+        && cycle.sessions.some((s) => String(s._id) === String(latest.session_id))
+        && (latest.lap === cycle.lap || latest.lap === cycle.lap - 1);
+
     return {
         id: String(cycle._id),
         name: cycle.name || "Ciclo",
+        lastFinished: canUndo ? { subjectTitle: latest.subject_title, status: latest.status } : null,
         lap: cycle.lap,
         sessionsPerDay: cycle.sessionsPerDay ?? 0,
         totalCompleted: cycle.totalCompleted,
@@ -415,7 +422,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Marca o assunto da sessão como CONCLUIDO e agenda as revisões (24h, 7 dias e 30 dias),
 // seguindo a mesma regra de updateTopic. Nunca lança: uma falha aqui não pode desfazer a sessão
-// já contabilizada. Retorna o título do assunto concluído ou null quando nada foi alterado.
+// já contabilizada. Retorna {id, title, prevStatus} do assunto concluído ou null quando nada foi alterado.
 const concludeSessionTopic = async (topicId, subjectId) => {
     if (!isId(topicId)) return null;
 
@@ -425,6 +432,8 @@ const concludeSessionTopic = async (topicId, subjectId) => {
 
         // Assunto com subassuntos é só organizador: não tem status nem revisões próprias.
         if (await Topic.exists({ parent_id: topic._id })) return null;
+
+        const prevStatus = topic.status;
 
         const today = getTodayBR();
         topic.status = "CONCLUIDO";
@@ -438,7 +447,7 @@ const concludeSessionTopic = async (topicId, subjectId) => {
         topic.reviewLog = [];
         await topic.save();
 
-        return topic.title;
+        return { id: topic._id, title: topic.title, prevStatus };
     } catch (e) {
         console.log("error in concludeSessionTopic ", e);
         return null;
@@ -459,7 +468,7 @@ const finishSession = (status, successMessage, label) => async (req, res) => {
         const subject = isReview ? REVIEW_SUBJECT : subjectMap.get(String(session.subject_id));
         const finishedAt = new Date();
         const startedAt = session.startedAt; // capturado antes: uma nova volta zera startedAt
-        let concludedTopicTitle = null;
+        let concludedTopic = null;
 
         // Questões feitas na sessão (opcional, só ao concluir). Validadas antes de mexer no ciclo.
         let questionEntries = [];
@@ -509,17 +518,23 @@ const finishSession = (status, successMessage, label) => async (req, res) => {
 
             // Só chega aqui se a sessão foi contabilizada agora (duplicata cai no catch abaixo).
             if (status === "CONCLUIDA" && !isReview) {
-                concludedTopicTitle = await concludeSessionTopic(req.body?.topic_id, session.subject_id);
+                concludedTopic = await concludeSessionTopic(req.body?.topic_id, session.subject_id);
+                if (concludedTopic) {
+                    await CycleHistory.updateOne(
+                        { cycle_id: cycle._id, lap, session_id: session._id },
+                        { $set: { topic_id: concludedTopic.id, topicPrevStatus: concludedTopic.prevStatus } },
+                    );
+                }
             }
         } catch (e) {
             if (e?.code !== 11000) throw e; // já registrada nesta volta (as questões não são gravadas de novo)
         }
 
-        const message = concludedTopicTitle
-            ? `${successMessage} Assunto "${concludedTopicTitle}" marcado como concluído.`
+        const message = concludedTopic
+            ? `${successMessage} Assunto "${concludedTopic.title}" marcado como concluído.`
             : successMessage;
 
-        return await respond(res, 200, cycle, subjectMap, { message, topicConcluded: concludedTopicTitle !== null });
+        return await respond(res, 200, cycle, subjectMap, { message, topicConcluded: concludedTopic !== null });
     } catch (error) {
         if (error?.name === "VersionError") {
             // Outro clique/aba já avançou o ciclo: devolve a posição atual sem contabilizar de novo.
@@ -530,6 +545,71 @@ const finishSession = (status, successMessage, label) => async (req, res) => {
             }
         }
         return handleError(res, error, label);
+    }
+};
+
+// Desfaz a última sessão concluída/pulada: volta a ser a sessão atual e reverte o que ela registrou.
+export const undoLastSession = async (req, res) => {
+    try {
+        const loaded = await loadCycle(req, res);
+        if (!loaded) return;
+        const { cycle, subjectMap } = loaded;
+
+        const latest = await CycleHistory.findOne({ cycle_id: cycle._id }).sort({ finishedAt: -1, _id: -1 });
+        const session = latest ? cycle.sessions.id(latest.session_id) : null;
+        const sameLap = latest && latest.lap === cycle.lap;
+        const previousLap = latest && latest.lap === cycle.lap - 1;
+
+        if (!latest || !session || (!sameLap && !previousLap)) {
+            return res.status(409).json({ success: false, message: "Não há uma sessão recente para desfazer." });
+        }
+
+        if (previousLap) {
+            // A conclusão abriu uma nova volta: volta para a anterior com os estados que ela tinha.
+            const lapHistory = await CycleHistory.find({ cycle_id: cycle._id, lap: latest.lap }).lean();
+            const statusBySession = new Map(lapHistory.map((h) => [String(h.session_id), h.status]));
+            cycle.lap = latest.lap;
+            cycle.sessions.forEach((s) => {
+                s.status = statusBySession.get(String(s._id)) ?? "PENDENTE";
+                s.startedAt = null;
+            });
+        }
+
+        session.status = "PENDENTE";
+        session.startedAt = null;
+        cycle.currentSessionId = session._id;
+        if (latest.status === "CONCLUIDA") cycle.totalCompleted = Math.max(0, cycle.totalCompleted - 1);
+
+        // Trava de versão: se outra aba mexeu no ciclo, lança VersionError antes de apagar qualquer coisa.
+        await cycle.save();
+
+        await CycleHistory.deleteOne({ _id: latest._id });
+        await QuestionLog.deleteMany({ user_id: req.userId, cycle_id: cycle._id, session_id: session._id, lap: latest.lap });
+
+        // Reverte o assunto concluído por essa sessão, desde que ele ainda não tenha sido revisado.
+        let topicReverted = false;
+        if (latest.topic_id) {
+            const topic = await Topic.findById(latest.topic_id);
+            const untouched = topic && topic.status === "CONCLUIDO"
+                && !topic.review1_concluded && !topic.review2_concluded && !topic.review3_concluded
+                && (topic.reviewLog?.length ?? 0) === 0;
+            if (untouched) {
+                topic.status = latest.topicPrevStatus || "PENDENTE";
+                topic.review1 = null;
+                topic.review2 = null;
+                topic.review3 = null;
+                topic.review3_interval = 30;
+                await topic.save();
+                topicReverted = true;
+            }
+        }
+
+        const message = topicReverted
+            ? "Sessão desfeita. O assunto voltou ao status anterior."
+            : "Sessão desfeita.";
+        return await respond(res, 200, cycle, subjectMap, { message, topicReverted });
+    } catch (error) {
+        return handleError(res, error, "undoLastSession");
     }
 };
 

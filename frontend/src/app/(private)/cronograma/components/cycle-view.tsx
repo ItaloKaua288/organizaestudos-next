@@ -8,6 +8,7 @@ import {
     restartCycleLapAction,
     saveCycleAction,
     skipCycleSessionAction,
+    undoCycleSessionAction,
     startCycleSessionAction,
 } from "@/actions/cycle.actions";
 import { QuestionLogDialog } from "@/components/question-log-dialog";
@@ -24,7 +25,7 @@ import { QuestionEntryInput, QuestionTopicOption } from "@/types/question";
 import { Subject } from "@/types/subject";
 import { Topic } from "@/types/topic";
 import { DndContext } from "@dnd-kit/core";
-import { BookOpen, Check, ChevronDown, ChevronUp, History, Pencil, Play, Plus, RotateCcw, RotateCw, SkipForward, Trash2, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, History, Pencil, Play, Plus, RotateCcw, RotateCw, SkipForward, Trash2, Undo2, X } from "lucide-react";
 import { Fragment, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { CycleDragGhost } from "./cycle-drag-ghost";
@@ -382,6 +383,24 @@ export function CycleView({ initialCycle, subjects, pendingTopicsBySubject, topi
                                     <Button variant="ghost" disabled={isBusy} onClick={() => run(() => skipCycleSessionAction(current.id, cycle.lap), "Pulando sessão...")}>
                                         <SkipForward className="h-4 w-4" /> Pular
                                     </Button>
+                                    {cycle.lastFinished && (
+                                        <Button
+                                            variant="ghost"
+                                            disabled={isBusy}
+                                            title={`Desfazer: ${cycle.lastFinished.subjectTitle}`}
+                                            onClick={() => confirmAndRun({
+                                                title: `Desfazer ${cycle.lastFinished?.status === "PULADA" ? "o pulo" : "a conclusão"} de “${cycle.lastFinished?.subjectTitle}”?`,
+                                                description: cycle.lastFinished?.status === "PULADA"
+                                                    ? "A sessão volta a ser a atual."
+                                                    : "A sessão volta a ser a atual. As questões registradas nela são removidas e, se ela marcou um assunto como concluído, ele volta ao status anterior (desde que ainda não tenha sido revisado).",
+                                                confirmLabel: "Desfazer",
+                                                action: () => undoCycleSessionAction(),
+                                                loading: "Desfazendo sessão...",
+                                            })}
+                                        >
+                                            <Undo2 className="h-4 w-4" /> Desfazer
+                                        </Button>
+                                    )}
                                 </div>
 
                                 <div>

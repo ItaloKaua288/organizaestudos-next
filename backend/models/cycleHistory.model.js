@@ -37,6 +37,9 @@ const cycleHistorySchema = new mongoose.Schema({
         enum: ["CONCLUIDA", "PULADA"],
         required: true
     },
+    // Assunto marcado como concluído por esta sessão e o status que ele tinha antes (para desfazer).
+    topic_id: { type: mongoose.Schema.Types.ObjectId, default: null },
+    topicPrevStatus: { type: String, default: null },
     startedAt: { type: Date, default: null },
     finishedAt: { type: Date, default: Date.now }
 }, { timestamps: true });

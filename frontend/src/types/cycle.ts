@@ -46,6 +46,8 @@ export interface Cycle {
     /** Progresso calculado apenas com a volta atual. */
     progress: { completed: number; skipped: number; total: number; percent: number };
     history: CycleHistoryItem[];
+    /** Última sessão finalizada que ainda pode ser desfeita (null = nada para desfazer). */
+    lastFinished?: { subjectTitle: string; status: "CONCLUIDA" | "PULADA" } | null;
 }
 
 export interface CycleSessionInput {
