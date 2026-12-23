@@ -360,9 +360,12 @@ export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId, 
                 <Button variant={"outline"} size="sm" onClick={() => openDialog()} disabled={isBusy || stats.subjects.length === 0} title="As questões também são registradas ao concluir uma sessão do ciclo">
                     <Plus className="h-4 w-4" /> Registrar questões
                 </Button>
-                <Button variant={"outline"} size="sm" onClick={() => openWrongDialog()} disabled={isBusy || stats.subjects.length === 0} title="Anote uma questão que você errou para rever na próxima revisão do assunto">
-                    <NotebookPen className="h-4 w-4" /> Questão errada
-                </Button>
+                {/* Na aba de questões erradas, o botão de adicionar já está na própria tela. */}
+                {tab !== "erradas" && (
+                    <Button variant={"outline"} size="sm" onClick={() => openWrongDialog()} disabled={isBusy || stats.subjects.length === 0} title="Anote uma questão que você errou para rever na próxima revisão do assunto">
+                        <NotebookPen className="h-4 w-4" /> Questão errada
+                    </Button>
+                )}
                 </div>
             </div>
 

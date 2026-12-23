@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Subject from "../models/subject.model.js";
 import Topic from "../models/topic.model.js";
-import WrongQuestion, { MAX_ANSWER, MAX_SOURCE, MAX_STATEMENT } from "../models/wrongQuestion.model.js";
+import WrongQuestion, { MAX_ANSWER, MAX_SOURCE, MAX_STATEMENT, WRONG_REASONS } from "../models/wrongQuestion.model.js";
 
 const isId = (v) => mongoose.isValidObjectId(v);
 const MAX_LIST = 1000;
@@ -12,6 +12,7 @@ const present = (q) => ({
     statement: q.statement,
     answer: q.answer ?? "",
     source: q.source ?? "",
+    reason: q.reason ?? "",
     resolved: Boolean(q.resolved),
     reviewCount: q.reviewCount ?? 0,
     lastReviewedAt: q.lastReviewedAt ?? null,
@@ -28,7 +29,11 @@ const parseBody = (body) => {
     if (answer.length > MAX_ANSWER) return { error: `A resposta deve ter no máximo ${MAX_ANSWER} caracteres.` };
     if (source.length > MAX_SOURCE) return { error: `A origem deve ter no máximo ${MAX_SOURCE} caracteres.` };
 
-    return { data: { statement, answer, source } };
+    // Sem o campo, mantém o que já estava salvo.
+    const { reason } = body ?? {};
+    if (reason !== undefined && !WRONG_REASONS.includes(reason)) return { error: "Motivo inválido." };
+
+    return { data: { statement, answer, source, ...(reason !== undefined ? { reason } : {}) } };
 };
 
 // Confere que o assunto existe, é do usuário e não é só um organizador (tem subassuntos).

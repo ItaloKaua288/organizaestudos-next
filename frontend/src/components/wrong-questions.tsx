@@ -1,12 +1,13 @@
 "use client";
 
-import { createWrongQuestionAction, getWrongQuestionCountsAction, getWrongQuestionsAction } from "@/actions/wrongQuestions.actions";
+import { createWrongQuestionAction, getWrongQuestionCountsAction, getWrongQuestionsAction, reviewWrongQuestionAction } from "@/actions/wrongQuestions.actions";
 import { WrongQuestionDialog } from "@/components/wrong-question-dialog";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { WrongPracticeDialog } from "@/components/wrong-practice";
+import { Button } from "@/components/ui/button";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
-import type { WrongQuestion, WrongQuestionInput } from "@/types/wrongQuestion";
-import { ArrowRight, Check, ChevronDown, Eye, NotebookPen, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { wrongReasonLabel, type WrongQuestion, type WrongQuestionInput } from "@/types/wrongQuestion";
+import { ArrowRight, Check, ChevronDown, Eye, NotebookPen, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
@@ -17,7 +18,7 @@ import toast from "react-hot-toast";
 const COUNTS_TTL_MS = 30_000;
 let countsCache: Promise<Record<string, number>> | null = null;
 
-const invalidateCounts = () => {
+export const invalidateCounts = () => {
     countsCache = null;
 };
 
@@ -63,22 +64,19 @@ type SectionProps = {
     onPendingChange?: (pending: number) => void;
 };
 
-type Summary = { phase: "loading" } | { phase: "error" } | { phase: "ready"; total: number; pending: number };
+type Summary = { phase: "loading" } | { phase: "error" } | { phase: "ready"; items: WrongQuestion[] };
 
 export function WrongQuestionsSection({ topicId, topicTitle, onPendingChange }: SectionProps) {
     const [summary, setSummary] = useState<Summary>({ phase: "loading" });
     const [dialogOpen, setDialogOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
+    const [queue, setQueue] = useState<WrongQuestion[] | null>(null);
 
     useEffect(() => {
         let cancelled = false;
         void getWrongQuestionsAction(topicId).then((result) => {
             if (cancelled) return;
-            setSummary(
-                result.success
-                    ? { phase: "ready", total: result.questions.length, pending: result.questions.filter((item) => !item.resolved).length }
-                    : { phase: "error" }
-            );
+            setSummary(result.success ? { phase: "ready", items: result.questions } : { phase: "error" });
         });
         return () => {
             cancelled = true;
@@ -86,7 +84,7 @@ export function WrongQuestionsSection({ topicId, topicTitle, onPendingChange }: 
     }, [topicId]);
 
     useEffect(() => {
-        if (summary.phase === "ready") onPendingChange?.(summary.pending);
+        if (summary.phase === "ready") onPendingChange?.(summary.items.filter((item) => !item.resolved).length);
     }, [summary, onPendingChange]);
 
     const save = async (input: WrongQuestionInput) => {
@@ -101,7 +99,7 @@ export function WrongQuestionsSection({ topicId, topicTitle, onPendingChange }: 
             toast.success(result.message);
             setDialogOpen(false);
             invalidateCounts();
-            setSummary((current) => (current.phase === "ready" ? { phase: "ready", total: current.total + 1, pending: current.pending + 1 } : current));
+            setSummary((current) => (current.phase === "ready" ? { phase: "ready", items: [result.question, ...current.items] } : current));
         } catch (error) {
             toastError(describeFailure("Erro ao salvar a questão", error));
         } finally {
@@ -109,16 +107,30 @@ export function WrongQuestionsSection({ topicId, topicTitle, onPendingChange }: 
         }
     };
 
-    const total = summary.phase === "ready" ? summary.total : 0;
-    const pending = summary.phase === "ready" ? summary.pending : 0;
+    const review = async (item: WrongQuestion, correct: boolean) => {
+        try {
+            const result = await reviewWrongQuestionAction(item.id, correct);
+            if (!result.success) {
+                toastError(describeFailure("Não foi possível registrar a revisão", result.message));
+                return false;
+            }
+            invalidateCounts();
+            setSummary((current) => (current.phase === "ready" ? { phase: "ready", items: current.items.map((entry) => (entry.id === item.id ? result.question : entry)) } : current));
+            return true;
+        } catch (error) {
+            toastError(describeFailure("Erro ao registrar a revisão", error));
+            return false;
+        }
+    };
+
+    const total = summary.phase === "ready" ? summary.items.length : 0;
+    const pendingItems = summary.phase === "ready" ? summary.items.filter((item) => !item.resolved) : [];
+    const pending = pendingItems.length;
 
     return (
         <section aria-busy={summary.phase === "loading"}>
             <div className="mb-3 flex items-center justify-between gap-3">
-                <h3 className="text-sm font-semibold">
-                    Questões erradas
-                    {pending > 0 && <span className="ml-2 text-xs font-normal text-muted-foreground">{pending} para rever</span>}
-                </h3>
+                <h3 className="text-sm font-semibold">Questões erradas</h3>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setDialogOpen(true)}>
                     <Plus aria-hidden />
                     Adicionar
@@ -135,27 +147,50 @@ export function WrongQuestionsSection({ topicId, topicTitle, onPendingChange }: 
             )}
 
             {summary.phase === "ready" && total > 0 && (
-                <Link
-                    href={`/desempenho?tab=erradas&topic=${topicId}`}
-                    className={cn(buttonVariants({ variant: "outline" }), "h-auto w-full justify-between gap-3 px-3 py-2.5 whitespace-normal")}
-                >
-                    <span className="text-sm">
-                        Ver {total === 1 ? "a questão errada" : `as ${total} questões erradas`} deste assunto
-                        {pending > 0 && pending < total && <span className="block text-xs font-normal text-muted-foreground">{pending} pendentes, {total - pending} resolvidas</span>}
-                    </span>
-                    <ArrowRight className="size-4 shrink-0" aria-hidden />
-                </Link>
+                <div className="overflow-hidden rounded-xl border">
+                    <div className="flex items-center gap-3 p-3">
+                        <span
+                            aria-hidden
+                            className={cn(
+                                "flex size-11 shrink-0 items-center justify-center rounded-xl text-lg font-semibold tabular-nums",
+                                pending > 0 ? "bg-amber-500/12 text-amber-700 dark:text-amber-300" : "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                            )}
+                        >
+                            {pending > 0 ? pending : <Check className="size-5" />}
+                        </span>
+                        <p className="min-w-0 flex-1 text-sm">
+                            <span className="block font-medium">
+                                {pending > 0 ? <><span className="sr-only">{pending} </span>Para rever</> : "Tudo resolvido"}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                                {total - pending} de {total} {total - pending === 1 ? "resolvida" : "resolvidas"}
+                            </span>
+                        </p>
+                        {pending > 0 && (
+                            <Button type="button" size="sm" onClick={() => setQueue(pendingItems)}>
+                                <Play aria-hidden />
+                                Refazer
+                            </Button>
+                        )}
+                    </div>
+                    <Link
+                        href={`/desempenho?tab=erradas&topic=${topicId}`}
+                        className="flex items-center justify-between gap-3 border-t px-3 py-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-foreground/5 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset"
+                    >
+                        {total === 1 ? "Ver a questão" : `Ver todas as ${total} questões`}
+                        <ArrowRight className="size-4 shrink-0" aria-hidden />
+                    </Link>
+                </div>
             )}
 
             <WrongQuestionDialog open={dialogOpen} onOpenChange={setDialogOpen} question={null} topicTitle={topicTitle} isBusy={isBusy} onSubmit={(input) => void save(input)} />
+            <WrongPracticeDialog queue={queue?.map((item) => ({ item, context: topicTitle })) ?? null} onClose={() => setQueue(null)} onReview={review} />
         </section>
     );
 }
 
 type ItemProps = {
     item: WrongQuestion;
-    /** Linha pequena acima da questão (ex.: o assunto, quando a lista mistura assuntos). */
-    caption?: string;
     disabled: boolean;
     onReview: (correct: boolean) => void;
     onReopen?: () => void;
@@ -163,46 +198,73 @@ type ItemProps = {
     onDelete: () => void;
 };
 
-export function WrongQuestionItem({ item, caption, disabled, onReview, onReopen, onEdit, onDelete }: ItemProps) {
+export function WrongQuestionItem({ item, disabled, onReview, onReopen, onEdit, onDelete }: ItemProps) {
     const [open, setOpen] = useState(false);
     const [showAnswer, setShowAnswer] = useState(false);
+    const reviews = item.reviewCount === 0 ? "Ainda não revista" : `Revista ${item.reviewCount} ${item.reviewCount === 1 ? "vez" : "vezes"}`;
 
     return (
-        <li className={cn("rounded-xl border", item.resolved && "opacity-70")}>
-            <button
-                type="button"
-                onClick={() => setOpen((value) => !value)}
-                aria-expanded={open}
-                className="flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/40"
-            >
-                <span className="min-w-0 flex-1">
-                    {caption && <span className="mb-0.5 block truncate text-xs font-medium text-muted-foreground">{caption}</span>}
-                    <span className={cn("text-sm whitespace-pre-wrap", !open && "line-clamp-2")}>{item.statement}</span>
-                    {(item.source || item.resolved || item.reviewCount > 0) && (
-                        <span className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                            {item.source && <span>{item.source}</span>}
-                            {item.reviewCount > 0 && <span>revista {item.reviewCount} {item.reviewCount === 1 ? "vez" : "vezes"}</span>}
-                            {item.resolved && <span className="font-medium text-emerald-600 dark:text-emerald-400">resolvida</span>}
+        // "border-0" tira a linha divisória da lista: cada questão já tem a própria caixa.
+        <li className="border-0 px-2 py-1 first:pt-3 last:pb-3">
+            <div className={cn("overflow-hidden rounded-xl border bg-foreground/[0.03] transition-colors", open ? "border-primary/40" : "hover:bg-foreground/[0.07]")}>
+                <button
+                    type="button"
+                    onClick={() => setOpen((value) => !value)}
+                    aria-expanded={open}
+                    className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left outline-none focus-visible:bg-foreground/[0.07]"
+                >
+                    <span
+                        aria-hidden
+                        className={cn(
+                            "flex size-9 shrink-0 items-center justify-center rounded-lg",
+                            item.resolved ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                        )}
+                    >
+                        {item.resolved ? <Check className="size-4" /> : <RotateCcw className="size-4" />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className={cn("block text-sm font-medium wrap-anywhere", open ? "whitespace-pre-wrap" : "line-clamp-2")}>{item.statement}</span>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <span className={cn("font-medium", item.resolved ? "text-emerald-600 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300")}>
+                                {item.resolved ? "Resolvida" : "Para refazer"}
+                            </span>
+                            <span aria-hidden>·</span>
+                            <span>{reviews}</span>
+                            {item.source && (
+                                <>
+                                    <span aria-hidden>·</span>
+                                    <span className="max-w-48 truncate">{item.source}</span>
+                                </>
+                            )}
+                            {item.reason && <span className="rounded-full border px-2">{wrongReasonLabel(item.reason)}</span>}
                         </span>
-                    )}
-                </span>
-                <ChevronDown className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
-            </button>
+                    </span>
+                    <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden />
+                </button>
 
             {open && (
-                <div className="flex flex-col gap-3 border-t px-3 py-3">
-                    {item.answer && (
-                        showAnswer ? (
-                            <p className="rounded-lg bg-foreground/5 px-3 py-2 text-sm whitespace-pre-wrap">{item.answer}</p>
+                <div className="border-t">
+                    <div className="px-3 py-3 sm:pl-15">
+                        {!item.answer ? (
+                            <p className="text-sm text-muted-foreground">Sem resposta anotada. Use o lápis para adicionar.</p>
+                        ) : showAnswer ? (
+                            <div>
+                                <p className="text-xs text-muted-foreground">Resposta</p>
+                                <p className="mt-1 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{item.answer}</p>
+                            </div>
                         ) : (
-                            <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setShowAnswer(true)}>
-                                <Eye aria-hidden />
-                                Ver resposta
-                            </Button>
-                        )
-                    )}
+                            <button
+                                type="button"
+                                onClick={() => setShowAnswer(true)}
+                                className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground transition-colors outline-none hover:border-primary/50 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
+                            >
+                                <Eye className="size-4" aria-hidden />
+                                Mostrar resposta
+                            </button>
+                        )}
+                    </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-foreground/[0.03] px-3 py-2.5 sm:pl-15">
                         <div className="flex flex-wrap items-center gap-2">
                             {item.resolved ? (
                                 <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onReopen}>
@@ -211,17 +273,18 @@ export function WrongQuestionItem({ item, caption, disabled, onReview, onReopen,
                                 </Button>
                             ) : (
                                 <>
-                                    <Button type="button" variant="secondary" size="sm" disabled={disabled} onClick={() => onReview(true)}>
+                                    <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => onReview(true)}>
                                         <Check aria-hidden />
                                         Acertei
                                     </Button>
                                     <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => onReview(false)}>
+                                        <X aria-hidden />
                                         Errei de novo
                                     </Button>
                                 </>
                             )}
                         </div>
-                        <div className="flex items-center">
+                        <div className="ml-auto flex items-center gap-1">
                             <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={onEdit} aria-label="Editar questão" title="Editar">
                                 <Pencil className="size-4" />
                             </Button>
@@ -232,6 +295,7 @@ export function WrongQuestionItem({ item, caption, disabled, onReview, onReopen,
                     </div>
                 </div>
             )}
+            </div>
         </li>
     );
 }
