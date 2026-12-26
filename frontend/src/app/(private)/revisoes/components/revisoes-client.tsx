@@ -3,7 +3,7 @@
 import { ReviewSection } from "@/components/reviewSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getReviewDueDays, type ReviewIndex } from "@/lib/review-buckets";
+import { getReviewDueDays, isWaitingPrevious, type ReviewIndex } from "@/lib/review-buckets";
 import { buildReviewLoad } from "@/lib/review-limit";
 import { cn } from "@/lib/utils";
 import { isPrioritized, priorityRank } from "@/lib/topic-priority";
@@ -39,6 +39,21 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
 
     const reviewLoad = useMemo(() => buildReviewLoad(topics), [topics]);
 
+    // O resumo conta as mesmas revisões que as listas mostram.
+    const overviewTopics = useMemo(
+        () =>
+            topics.map((topic) => ({
+                ...topic,
+                reviews: {
+                    first: topic.reviews.first,
+                    second: isWaitingPrevious(topic, 2) ? { ...topic.reviews.second, concluded: true } : topic.reviews.second,
+                    third: isWaitingPrevious(topic, 3) ? { ...topic.reviews.third, concluded: true } : topic.reviews.third,
+                },
+            })),
+        [topics]
+    );
+    const overviewLoad = useMemo(() => buildReviewLoad(overviewTopics), [overviewTopics]);
+
     const sections = useMemo(() => {
         // Atrasadas primeiro, depois por data (a conta é a mesma de antes, só que aqui no cliente).
         const now = new Date();
@@ -59,7 +74,7 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
 
         const pick = (index: ReviewIndex, key: "first" | "second" | "third") =>
             sortReviews(
-                searched.filter((topic) => !topic.reviews[key].concluded && matchesFilter(filter, getReviewDueDays(topic, index))),
+                searched.filter((topic) => !topic.reviews[key].concluded && !isWaitingPrevious(topic, index) && matchesFilter(filter, getReviewDueDays(topic, index))),
                 key
             );
 
@@ -78,7 +93,7 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
         const result: Record<Filter, number> = { all: 0, overdue: 0, today: 0, week: 0 };
         for (const topic of topics) {
             (["first", "second", "third"] as const).forEach((key, i) => {
-                if (topic.reviews[key].concluded) return;
+                if (topic.reviews[key].concluded || isWaitingPrevious(topic, (i + 1) as ReviewIndex)) return;
                 const days = getReviewDueDays(topic, (i + 1) as ReviewIndex);
                 result.all++;
                 if (days < 0) result.overdue++;
@@ -94,7 +109,7 @@ export function RevisoesClient({ topics, reviewLimit }: RevisoesClientProps) {
 
     return (
         <div className="flex flex-col gap-4">
-            <ReviewOverview load={reviewLoad} limit={reviewLimit} topics={topics} />
+            <ReviewOverview load={overviewLoad} limit={reviewLimit} topics={overviewTopics} />
 
             {/* Filtros */}
             <div className="flex flex-wrap items-center gap-2">

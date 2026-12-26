@@ -1,4 +1,7 @@
+import { getProfilesAction } from "@/actions/profiles.actions";
 import { getTopicsAction } from "@/actions/topics.actions";
+import { ReviewLimitProvider, type ReviewLimitInfo } from "@/components/review-limit-provider";
+import { buildReviewLoad } from "@/lib/review-limit";
 import { Navbar2 } from "@/components/Navbar2";
 import { ThemeProvider } from "@/components/theme-provider";
 import { fontVariables } from "@/lib/fonts";
@@ -22,12 +25,18 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic'
 
-/** Selo do menu: revisões de hoje + atrasadas. Se a API falhar, o menu só fica sem o selo. */
-async function getPendingReviewsCount() {
+/**
+ * Selo do menu (revisões de hoje + atrasadas) e o limite diário de revisões do perfil.
+ * Se a API falhar, o menu só fica sem o selo e as previsões saem sem o limite.
+ */
+async function getReviewInfo(): Promise<{ pending: number; limit: ReviewLimitInfo }> {
   try {
-    return countDueReviews(await getTopicsAction());
+    const [topics, profiles] = await Promise.all([getTopicsAction(), getProfilesAction().catch(() => null)]);
+    const active = profiles?.profiles.find((profile) => profile.id === profiles.activeProfileId);
+    const load = buildReviewLoad(topics.filter((topic) => topic.status === "CONCLUIDO"));
+    return { pending: countDueReviews(topics), limit: { limit: active?.reviewDailyLimit ?? null, load } };
   } catch {
-    return 0;
+    return { pending: 0, limit: { limit: null, load: {} } };
   }
 }
 
@@ -42,7 +51,7 @@ export default async function RootLayout({
   const profileKey = cookieStore.get(PROFILE_COOKIE)?.value ?? "default";
   const prefs = readPrefs((name) => cookieStore.get(name)?.value);
   const hasToken = Boolean(cookieStore.get("token")?.value);
-  const pendingReviews = hasToken ? await getPendingReviewsCount() : 0;
+  const reviewInfo = hasToken ? await getReviewInfo() : { pending: 0, limit: { limit: null, load: {} } };
 
   return (
     <html
@@ -68,8 +77,10 @@ export default async function RootLayout({
           />
           <div aria-hidden className="ambient" />
           <NavPrefsProvider initial={prefs}>
-            <Navbar2 hasToken={hasToken} pendingReviews={pendingReviews} />
-            <ContentShell profileKey={profileKey}>{children}</ContentShell>
+            <Navbar2 hasToken={hasToken} pendingReviews={reviewInfo.pending} />
+            <ReviewLimitProvider value={reviewInfo.limit}>
+              <ContentShell profileKey={profileKey}>{children}</ContentShell>
+            </ReviewLimitProvider>
           </NavPrefsProvider>
         </ThemeProvider>
       </body>

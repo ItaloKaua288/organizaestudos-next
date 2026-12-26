@@ -21,6 +21,7 @@ import { SubjectCardActions } from "../components/subject-card-actions";
 import { CreateTopicForm } from "./components/create-topic-form";
 import { getProfilesAction } from "@/actions/profiles.actions";
 import { reviewDayNumber, todayDayNumberBR } from "@/lib/review-due";
+import { isWaitingPrevious } from "@/lib/review-buckets";
 import { SubjectCalendar, type CalendarReview } from "./components/subject-calendar";
 import { SubjectOverview } from "./components/subject-overview";
 import { SubjectScheduleCard } from "./components/subject-schedule-card";
@@ -204,11 +205,11 @@ export default async function DetailMateriaPage({
             "first"
         ),
         week: sortReviews(
-            concludedTopics.filter(topic => !topic.reviews.second.concluded),
+            concludedTopics.filter(topic => !topic.reviews.second.concluded && !isWaitingPrevious(topic, 2)),
             "second"
         ),
         month: sortReviews(
-            concludedTopics.filter(topic => !topic.reviews.third.concluded),
+            concludedTopics.filter(topic => !topic.reviews.third.concluded && !isWaitingPrevious(topic, 3)),
             "third"
         ),
     };

@@ -13,6 +13,13 @@ export type ReviewLoad = Record<string, number>;
 type ReviewSlot = "first" | "second" | "third";
 const SLOTS: ReviewSlot[] = ["first", "second", "third"];
 
+/** Datas do assunto que deixam de contar no limite ao concluir cada revisão (a concluída e a reagendada). */
+export const SKIPPED_SLOTS: Record<1 | 2 | 3, ReviewSlot[]> = {
+    1: ["first", "second"],
+    2: ["second", "third"],
+    3: ["third"],
+};
+
 const dayKey = (date: string | Date) => new Date(date).toISOString().slice(0, 10);
 
 /** Hoje (AAAA-MM-DD) no horário de Brasília, independente do fuso do navegador. */
@@ -50,7 +57,8 @@ export function placeReviewDays(params: {
     skipSlots: ReviewSlot[];
 }): number {
     const { idealDays, limit, load, topic, skipSlots } = params;
-    if (!limit) return idealDays;
+    // Assunto crítico ignora o limite (mesma regra do backend).
+    if (!limit || topic.priority === "CRITICO") return idealDays;
 
     const counts: ReviewLoad = { ...load };
 

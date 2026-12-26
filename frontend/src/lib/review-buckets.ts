@@ -12,6 +12,15 @@ export function getReviewDueDays(topic: Topic, reviewIndex: ReviewIndex): number
     return Math.round((date.getTime() - getTodayBR().getTime()) / 86_400_000);
 }
 
+/**
+ * A revisão já venceu, mas uma anterior do mesmo assunto ainda não foi feita. Ela não entra nas listas:
+ * ao concluir a anterior, esta é reagendada.
+ */
+export function isWaitingPrevious(topic: Topic, reviewIndex: ReviewIndex): boolean {
+    const earlierPending = ([1, 2, 3] as const).some((index) => index < reviewIndex && !topic.reviews[REVIEW_SLOT[index]].concluded);
+    return earlierPending && getReviewDueDays(topic, reviewIndex) <= 0;
+}
+
 export type DueBucket = "overdue" | "today" | "tomorrow" | "week" | "later";
 
 export const DUE_BUCKETS: { key: DueBucket; label: string }[] = [

@@ -16,6 +16,8 @@ import { downloadTopicAttachment } from "@/lib/download-attachment";
 import { formatRelativeTime } from "@/lib/relative-time";
 import { lastStudiedAt } from "@/lib/last-studied";
 import { getDueReview } from "@/lib/review-due";
+import { useReviewLimit } from "@/components/review-limit-provider";
+import { placeReviewDays, SKIPPED_SLOTS } from "@/lib/review-limit";
 import { recurringIntervals } from "@/lib/review-interval";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
@@ -319,11 +321,23 @@ function getNextReviewDays(topic: Topic, number: 1 | 2 | 3, performance: ReviewP
 
 const formatShortDate = (value: string) => new Date(value).toLocaleDateString("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit" });
 
+/** Primeira revisão não concluída, quando ela ficou sem data (assunto concluído sem agendamento). */
+function getUndatedReview(topic: Topic): 1 | 2 | 3 | null {
+    if (topic.status !== "CONCLUIDO" || !topic.reviews) return null;
+
+    const index = [topic.reviews.first, topic.reviews.second, topic.reviews.third].findIndex((review) => review && !review.concluded);
+    const review = [topic.reviews.first, topic.reviews.second, topic.reviews.third][index];
+    return review && !review.date ? ((index + 1) as 1 | 2 | 3) : null;
+}
+
 /** Revisão que vence hoje (ou está atrasada): avalia a dificuldade e conclui ali mesmo. */
 function DueReviewCard({ topic, wrongPending }: { topic: Topic; wrongPending: number }) {
-    const due = getDueReview(topic);
+    // Sem data, a revisão aparece como atrasada na lista de Revisões: aqui também dá para concluir.
+    const undated = getUndatedReview(topic);
+    const due = getDueReview(topic) ?? (undated ? { number: undated, overdueDays: null } : null);
     const [isSaving, setIsSaving] = useState(false);
     const [finished, setFinished] = useState(false);
+    const { limit, load } = useReviewLimit();
 
     if (!due || finished) return null;
 
@@ -351,7 +365,7 @@ function DueReviewCard({ topic, wrongPending }: { topic: Topic; wrongPending: nu
         }
     }
 
-    const when = due.overdueDays === 0 ? "vence hoje" : `atrasada há ${due.overdueDays} ${due.overdueDays === 1 ? "dia" : "dias"}`;
+    const when = due.overdueDays === null ? "sem data marcada" : due.overdueDays === 0 ? "vence hoje" : `atrasada há ${due.overdueDays} ${due.overdueDays === 1 ? "dia" : "dias"}`;
 
     return (
         <div className="mb-4 rounded-xl border border-primary/30 bg-primary/8 p-3">
@@ -366,7 +380,9 @@ function DueReviewCard({ topic, wrongPending }: { topic: Topic; wrongPending: nu
             <p className="mt-0.5 text-xs text-muted-foreground">Como foi revisar este assunto?</p>
             <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                 {PERFORMANCE_CHOICES.map((choice) => {
-                    const days = getNextReviewDays(topic, due.number, choice.value);
+                    const idealDays = getNextReviewDays(topic, due.number, choice.value);
+                    const days = idealDays === null ? null : placeReviewDays({ idealDays, limit, load, topic, skipSlots: SKIPPED_SLOTS[due.number] });
+                    const isShifted = days !== null && idealDays !== null && days > idealDays;
 
                     return (
                     <button
@@ -380,12 +396,19 @@ function DueReviewCard({ topic, wrongPending }: { topic: Topic; wrongPending: nu
                         )}
                     >
                         {choice.label}
-                        {days !== null && <span className="text-[11px] font-normal opacity-70">{days} {days === 1 ? "dia" : "dias"}</span>}
+                        {days !== null && (
+                            <span
+                                title={isShifted ? `Ajustado pelo limite diário: o dia ideal (em ${idealDays} dias) já está cheio.` : undefined}
+                                className={cn("text-[11px] font-normal", isShifted ? "font-semibold text-amber-700 dark:text-amber-300" : "opacity-70")}
+                            >
+                                {days} {days === 1 ? "dia" : "dias"}
+                            </span>
+                        )}
                     </button>
                     );
                 })}
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">O número abaixo de cada opção é em quantos dias a próxima revisão volta.</p>
+            <p className="mt-2 text-xs text-muted-foreground">O número abaixo de cada opção é em quantos dias a próxima revisão volta.{limit ? " Em amarelo: adiado pelo limite diário." : ""}</p>
         </div>
     );
 }
@@ -428,7 +451,7 @@ function ReviewsSection({ topic, manage, wrongPending }: { topic: Topic; manage:
         <section>
             <SectionTitle aside={`${done} de 3 feitas`}>Revisões</SectionTitle>
 
-            <DueReviewCard topic={topic} wrongPending={wrongPending} />
+            <DueReviewCard key={done} topic={topic} wrongPending={wrongPending} />
 
             <ol className="flex flex-col">
                 {steps.map((step, index) => (
