@@ -9,8 +9,7 @@ import {
     NotepadText,
     PenLine,
     RotateCw,
-    type LucideIcon,
-} from "lucide-react";
+    type LucideIcon, ListChecks } from "lucide-react";
 
 export type GuideStep = { title: string; text: string; href?: string; linkLabel?: string };
 
@@ -138,6 +137,18 @@ export const PAGES: GuidePage[] = [
             "Crie baralhos e cartões (frente e verso), ou importe os seus.",
             "Estude os cartões do dia: você avalia cada um e o site decide quando ele volta.",
             "Dá para exportar os baralhos.",
+        ],
+    },
+    {
+        href: "/marcador",
+        label: "Marcador de questões",
+        icon: ListChecks,
+        summary: "Transforme o texto de uma prova em questões para resolver.",
+        howTo: [
+            "Cole a prova, com as alternativas em linhas separadas, e clique em Gerar questões.",
+            "Marque a resposta, risque alternativas com a tesoura e rabisque com o lápis.",
+            "Com o gabarito no fim do texto, o botão Corrigir mostra seus acertos.",
+            "A prova em andamento fica salva neste navegador.",
         ],
     },
     {

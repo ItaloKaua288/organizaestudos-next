@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { checkAuth as checkAuthApi, logout } from "@/services/login.service";
-import { CalendarClock, Captions, ChartColumn, ChevronDown, CircleUser, CircleHelp, Kanban, Keyboard, Layers, LayoutDashboard, LogOut, Menu, NotepadText, PenLine, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, RotateCw, ShieldCheck, type LucideIcon } from "lucide-react";
+import { CalendarClock, Captions, ChartColumn, ChevronDown, CircleUser, CircleHelp, Kanban, Keyboard, Layers, LayoutDashboard, ListChecks, LogOut, Menu, NotepadText, PenLine, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, RotateCw, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -41,6 +41,7 @@ const NAV_GROUPS: NavGroup[] = [
         label: "Estudar",
         items: [
             { href: "/materias", label: "Matérias", description: "Assuntos de cada matéria", icon: Captions },
+            { href: "/marcador", label: "Marcador", description: "Resolva uma prova colada como texto", icon: ListChecks },
             { href: "/flashcards", label: "Flashcards", description: "Baralhos para memorizar", icon: Layers },
             { href: "/notas", label: "Notas", description: "Anotações por matéria", icon: NotepadText },
         ],
