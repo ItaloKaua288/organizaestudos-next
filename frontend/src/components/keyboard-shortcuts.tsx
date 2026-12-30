@@ -45,6 +45,7 @@ const GROUPS: ShortcutGroup[] = [
             { keys: ["Botão direito"], label: "Segurar para abrir a roleta de ferramentas" },
             { keys: ["R"], label: "Ligar ou desligar o rabisco (Esc desliga)" },
             { keys: ["1", "2", "3"], label: "Caneta azul, vermelha ou verde" },
+            { keys: ["C"], label: "Abrir ou fechar a calculadora" },
             { keys: ["M"], label: "Marca-texto" },
             { keys: ["B"], label: "Borracha" },
             { keys: ["Ctrl", "Z"], label: "Desfazer o rabisco" },

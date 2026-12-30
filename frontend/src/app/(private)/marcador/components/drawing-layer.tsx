@@ -2,8 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Eraser, Highlighter, MousePointer2, PencilLine, Redo2, Trash2, Undo2 } from "lucide-react";
+import { Calculator as CalculatorIcon, Eraser, Highlighter, MousePointer2, PencilLine, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Calculator } from "./calculator";
 import { ToolWheel, type WheelItem } from "./tool-wheel";
 
 /** Um traço preso a uma questão, em posições relativas ao cartão dela (acompanha a rolagem). */
@@ -46,6 +47,7 @@ function ToolButton({ label, hint, pressed = false, onClick, children }: { label
 /** Rabiscos por cima da prova: caneta, marca-texto e borracha. */
 export function DrawingLayer({ listRef, initial, onChange }: Props) {
     const [active, setActive] = useState(false);
+    const [calculating, setCalculating] = useState(false);
     const [tool, setTool] = useState<Tool>({ kind: "pen", color: COLORS[0].value });
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const strokes = useRef<Stroke[]>(initial);
@@ -244,6 +246,7 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
 
             if (key === "r") setActive((value) => !value);
             else if (key === "escape") setActive(false);
+            else if (key === "c") setCalculating((value) => !value);
             else if (key === "m") choose({ kind: "marker" });
             else if (key === "b") choose({ kind: "eraser" });
             else if (key === "delete") clear();
@@ -270,12 +273,14 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
         { label: "Desfazer", content: <Undo2 className="size-5" />, onSelect: () => undo() },
         { label: "Refazer", content: <Redo2 className="size-5" />, onSelect: () => redo() },
         { label: "Apagar tudo", content: <Trash2 className="size-5" />, onSelect: () => clear() },
+        { label: "Calculadora", content: <CalculatorIcon className="size-5" />, active: calculating, onSelect: () => setCalculating((value) => !value) },
         { label: "Cursor", content: <MousePointer2 className="size-5" />, active: !active, onSelect: () => setActive(false) },
     ];
 
     return (
         <>
             <ToolWheel items={wheel} />
+            {calculating && <Calculator onClose={() => setCalculating(false)} />}
             <canvas
                 ref={canvasRef}
                 aria-hidden
@@ -289,6 +294,9 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
             <div className="fixed right-3 bottom-60 z-40 flex flex-col-reverse items-center gap-2 xl:bottom-6">
                 <ToolButton label={active ? "Parar de rabiscar" : "Rabiscar"} hint="R" pressed={active} onClick={() => setActive((value) => !value)}>
                     <PencilLine aria-hidden />
+                </ToolButton>
+                <ToolButton label="Calculadora" hint="C" pressed={calculating} onClick={() => setCalculating((value) => !value)}>
+                    <CalculatorIcon aria-hidden />
                 </ToolButton>
                 {active && (
                     <>
