@@ -1,13 +1,19 @@
 "use client";
 
+import { deleteExamAction, getExamAction, getExamsAction, saveExamAction, saveExamResultAction } from "@/actions/exams.actions";
+import { createQuestionLogsAction, getQuestionStatsAction } from "@/actions/questions.actions";
+import { TopicPicker, type QuestionGroup } from "@/components/question-log-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { parseQuestions, type ParsedQuestion } from "@/lib/question-parser";
 import { cn } from "@/lib/utils";
-import { Check, Copy, Pencil, RotateCcw, Scissors, Timer } from "lucide-react";
+import type { SavedExam } from "@/types/exam";
+import { BarChart3, Check, Copy, Pencil, RotateCcw, Scissors, Timer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import toast from "react-hot-toast";
 import { DrawingLayer, type Stroke } from "./drawing-layer";
+import { SavedExams } from "./saved-exams";
 
 const STORAGE_KEY = "oe:marcador";
 
@@ -53,9 +59,16 @@ type Session = {
     corrected: boolean;
     /** A prova está aberta (false = editando o texto). */
     open: boolean;
+    /** Assunto escolhido na tela do texto. */
+    topicId: string;
+    /** Assunto e registro no banco da prova aberta. */
+    examTopicId: string;
+    examId: string;
+    /** O resultado desta tentativa já foi para o desempenho. */
+    registered: boolean;
 };
 
-const EMPTY: Session = { text: "", questions: [], strokes: [], seconds: 0, corrected: false, open: false };
+const EMPTY: Session = { text: "", questions: [], strokes: [], seconds: 0, corrected: false, open: false, topicId: "", examTopicId: "", examId: "", registered: false };
 
 function loadSession(): Session {
     try {
@@ -79,8 +92,12 @@ export function MarcadorClient() {
     // Muda a cada prova nova ou refeita, para os rabiscos recomeçarem do zero.
     const [round, setRound] = useState(0);
     const listRef = useRef<HTMLDivElement>(null);
+    // null = ainda carregando.
+    const [groups, setGroups] = useState<QuestionGroup[] | null>(null);
+    const [exams, setExams] = useState<SavedExam[]>([]);
+    const [busy, setBusy] = useState(false);
 
-    const { text, questions, strokes, seconds, corrected, open } = session;
+    const { text, questions, strokes, seconds, corrected, open, topicId, examTopicId, examId, registered } = session;
     const update = (changes: Partial<Session>) => setSession((current) => ({ ...current, ...changes }));
 
     useEffect(() => {
@@ -91,6 +108,31 @@ export function MarcadorClient() {
         }
     }, [session]);
 
+    const refreshExams = async () => {
+        const result = await getExamsAction();
+        if (result.success) setExams(result.exams);
+    };
+
+    useEffect(() => {
+        getQuestionStatsAction()
+            .then((stats) => setGroups(stats.subjects))
+            .catch(() => {
+                setGroups([]);
+                toast.error("Não foi possível carregar os assuntos.");
+            });
+        getExamsAction().then((result) => {
+            if (result.success) setExams(result.exams);
+        });
+    }, []);
+
+    const findTopic = (id: string) => {
+        for (const group of groups ?? []) {
+            const topic = group.topics.find((t) => t.id === id);
+            if (topic) return `${group.title} › ${topic.title}`;
+        }
+        return "";
+    };
+
     // O cronômetro para depois de corrigir e quando a aba não está visível.
     useEffect(() => {
         if (!open || corrected) return;
@@ -100,13 +142,69 @@ export function MarcadorClient() {
         return () => clearInterval(timer);
     }, [open, corrected]);
 
-    const generate = () => {
-        const parsed = parseQuestions(text);
-        if (parsed.length === 0) return setError("Nenhuma questão encontrada. Confira se cada alternativa está em uma linha, começando com A), B)…");
+    const save = async (topic: string, source: string, total: number) => {
+        const result = await saveExamAction(topic, source, total);
+        if (!result.success) {
+            toast.error(`A prova não foi salva. ${result.message}`);
+            return;
+        }
+        update({ examId: result.id });
+        void refreshExams();
+    };
+
+    const start = (source: string, parsed: ParsedQuestion[], topic: string, id: string) => {
         setError("");
         setRound((value) => value + 1);
-        update({ questions: parsed, strokes: [], seconds: 0, corrected: false, open: true });
+        update({ text: source, questions: parsed, strokes: [], seconds: 0, corrected: false, open: true, topicId: topic, examTopicId: topic, examId: id, registered: false });
         window.scrollTo(0, 0);
+    };
+
+    const generate = () => {
+        if (!groups) return setError("Carregando os assuntos… tente de novo em um instante.");
+        const topic = findTopic(topicId) ? topicId : "";
+        if (!topic && groups.some((group) => group.topics.length > 0)) return setError("Escolha o assunto das questões.");
+        const parsed = parseQuestions(text);
+        if (parsed.length === 0) return setError("Nenhuma questão encontrada. Confira se cada alternativa está em uma linha, começando com A), B)…");
+        start(text, parsed, topic, "");
+        if (topic) void save(topic, text, parsed.length);
+    };
+
+    const correct = () => {
+        update({ corrected: true });
+        window.scrollTo(0, 0);
+        const keyed = questions.filter((q) => q.gab);
+        if (!examId || keyed.length === 0) return;
+        void saveExamResultAction(examId, keyed.filter((q) => q.marcada === q.gab).length, keyed.length).then((result) => {
+            if (result.success) void refreshExams();
+        });
+    };
+
+    const register = async (total: number, hits: number) => {
+        setBusy(true);
+        const result = await createQuestionLogsAction([{ topic_id: examTopicId, total, correct: hits }]);
+        setBusy(false);
+        if (!result.success) return void toast.error(result.message ?? "Não foi possível registrar.");
+        update({ registered: true });
+        toast.success("Desempenho registrado!");
+    };
+
+    const redoSaved = async (exam: SavedExam) => {
+        setBusy(true);
+        const result = await getExamAction(exam.id);
+        setBusy(false);
+        if (!result.success) return void toast.error(result.message);
+        const parsed = parseQuestions(result.exam.text);
+        if (parsed.length === 0) return void toast.error("Não foi possível ler as questões desta prova.");
+        start(result.exam.text, parsed, result.exam.topicId, result.exam.id);
+    };
+
+    const removeSaved = async (exam: SavedExam) => {
+        setBusy(true);
+        const result = await deleteExamAction(exam.id);
+        setBusy(false);
+        if (!result.success) return void toast.error(result.message);
+        setExams((current) => current.filter((item) => item.id !== exam.id));
+        if (exam.id === examId) update({ examId: "" });
     };
 
     // Ctrl+Enter: gera as questões (na tela do texto) ou corrige a prova.
@@ -116,10 +214,7 @@ export function MarcadorClient() {
             if (document.querySelector('[role="dialog"]')) return;
             event.preventDefault();
             if (!open) generate();
-            else if (!corrected) {
-                update({ corrected: true });
-                window.scrollTo(0, 0);
-            }
+            else if (!corrected) correct();
         };
 
         window.addEventListener("keydown", onKeyDown);
@@ -128,7 +223,7 @@ export function MarcadorClient() {
 
     const redo = () => {
         setRound((value) => value + 1);
-        update({ questions: questions.map((q) => ({ ...q, marcada: "", cortadas: [] })), strokes: [], seconds: 0, corrected: false });
+        update({ questions: questions.map((q) => ({ ...q, marcada: "", cortadas: [] })), strokes: [], seconds: 0, corrected: false, registered: false });
         window.scrollTo(0, 0);
     };
 
@@ -147,33 +242,45 @@ export function MarcadorClient() {
 
     if (!open) {
         return (
-            <Card>
-                <CardContent className="flex flex-col gap-3">
-                    <p className="text-sm text-muted-foreground">
-                        Cada questão começa com “Questão 01” e as alternativas com “A)”, “B)”… Para correção automática, termine com uma linha como “Gabarito: 1-A, 2-C”. Itens de Certo/Errado também funcionam.
-                    </p>
-                    <Textarea
-                        value={text}
-                        onChange={(event) => update({ text: event.target.value })}
-                        aria-label="Texto das questões"
-                        placeholder={"Questão 01\nEnunciado da questão…\n\nA) primeira alternativa\nB) segunda alternativa\n\nGabarito: 1-B"}
-                        className="min-h-80"
-                    />
-                    <p role="alert" className="text-sm text-destructive empty:hidden">{error}</p>
-                    <div className="flex flex-wrap gap-2">
-                        <Button onClick={generate} title="Ctrl+Enter">Gerar questões</Button>
-                        <Button variant="outline" onClick={() => update({ text: EXAMPLE })}>Usar exemplo</Button>
-                        <Button variant="outline" onClick={() => void copyPrompt()}>
-                            <Copy aria-hidden />
-                            {copied === "ok" ? "Prompt copiado" : copied === "error" ? "Não foi possível copiar" : "Copiar prompt para IA"}
-                        </Button>
-                        <Button variant="ghost" onClick={() => { update({ text: "" }); setError(""); }} disabled={!text}>Limpar</Button>
-                        {questions.length > 0 && (
-                            <Button variant="ghost" className="sm:ml-auto" onClick={() => update({ open: true })}>Voltar para a prova</Button>
-                        )}
-                    </div>
-                </CardContent>
-            </Card>
+            <div className="flex flex-col gap-4">
+                <Card>
+                    <CardContent className="flex flex-col gap-3">
+                        <div className="flex flex-col gap-1.5 sm:max-w-md">
+                            <span className="text-sm font-medium">Assunto das questões</span>
+                            <div className="flex">
+                                <TopicPicker value={topicId} onChange={(id) => { update({ topicId: id }); setError(""); }} groups={groups ?? []} disabled={!groups} />
+                            </div>
+                            {groups && !groups.some((group) => group.topics.length > 0) && (
+                                <p className="text-xs text-muted-foreground">Sem assuntos cadastrados: a prova não será salva.</p>
+                            )}
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                            Cada questão começa com “Questão 01” e as alternativas com “A)”, “B)”… Para correção automática, termine com uma linha como “Gabarito: 1-A, 2-C”. Itens de Certo/Errado também funcionam.
+                        </p>
+                        <Textarea
+                            value={text}
+                            onChange={(event) => update({ text: event.target.value })}
+                            aria-label="Texto das questões"
+                            placeholder={"Questão 01\nEnunciado da questão…\n\nA) primeira alternativa\nB) segunda alternativa\n\nGabarito: 1-B"}
+                            className="min-h-80"
+                        />
+                        <p role="alert" className="text-sm text-destructive empty:hidden">{error}</p>
+                        <div className="flex flex-wrap gap-2">
+                            <Button onClick={generate} title="Ctrl+Enter">Gerar questões</Button>
+                            <Button variant="outline" onClick={() => update({ text: EXAMPLE })}>Usar exemplo</Button>
+                            <Button variant="outline" onClick={() => void copyPrompt()}>
+                                <Copy aria-hidden />
+                                {copied === "ok" ? "Prompt copiado" : copied === "error" ? "Não foi possível copiar" : "Copiar prompt para IA"}
+                            </Button>
+                            <Button variant="ghost" onClick={() => { update({ text: "" }); setError(""); }} disabled={!text}>Limpar</Button>
+                            {questions.length > 0 && (
+                                <Button variant="ghost" className="sm:ml-auto" onClick={() => update({ open: true })}>Voltar para a prova</Button>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+                {exams.length > 0 && <SavedExams exams={exams} busy={busy} onRedo={(exam) => void redoSaved(exam)} onDelete={(exam) => void removeSaved(exam)} />}
+            </div>
         );
     }
 
@@ -184,6 +291,7 @@ export function MarcadorClient() {
     return (
         <div className="flex flex-col gap-4">
             <div ref={listRef} className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+                {findTopic(examTopicId) && <p className="text-sm text-muted-foreground">Assunto: {findTopic(examTopicId)}</p>}
                 {questions.map((q, index) => (
                     <Card key={`${index}-${q.n}`}>
                         <CardContent>
@@ -263,9 +371,16 @@ export function MarcadorClient() {
                     <Button variant="outline" size="sm" onClick={redo}>
                         <RotateCcw aria-hidden /> Refazer
                     </Button>
-                    <Button size="sm" title="Ctrl+Enter" disabled={corrected} onClick={() => { update({ corrected: true }); window.scrollTo(0, 0); }}>
-                        <Check aria-hidden /> Corrigir
-                    </Button>
+                    {corrected && withKey.length > 0 && findTopic(examTopicId) ? (
+                        <Button size="sm" disabled={busy || registered} onClick={() => void register(withKey.length, right)}>
+                            {registered ? <Check aria-hidden /> : <BarChart3 aria-hidden />}
+                            {registered ? "Registrado" : "Registrar no desempenho"}
+                        </Button>
+                    ) : (
+                        <Button size="sm" title="Ctrl+Enter" disabled={corrected} onClick={correct}>
+                            <Check aria-hidden /> Corrigir
+                        </Button>
+                    )}
                 </div>
             </div>
 

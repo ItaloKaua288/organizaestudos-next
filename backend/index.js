@@ -23,6 +23,7 @@ import essaySkeletonRoutes from './routes/essaySkeleton.route.js';
 import wrongQuestionRoutes from './routes/wrongQuestion.route.js';
 import { attachProfile } from './middleware/profile.js';
 import difficultyRoutes from './routes/difficulty.route.js';
+import examRoutes from './routes/exam.route.js';
 
 
 dotenv.config();
@@ -64,6 +65,7 @@ app.use("/api/essays", attachProfile, essayRoutes)
 app.use("/api/repertoires", attachProfile, repertoireRoutes)
 app.use("/api/essay-skeletons", attachProfile, essaySkeletonRoutes)
 app.use("/api/wrong-questions", attachProfile, wrongQuestionRoutes)
+app.use("/api/exams", attachProfile, examRoutes)
 
 if (process.env.VERCEL) {
     await connectDB();

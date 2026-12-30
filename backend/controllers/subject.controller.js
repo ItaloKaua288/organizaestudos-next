@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Note from "../models/note.model.js";
 import QuestionLog from "../models/questionLog.model.js";
 import WrongQuestion from "../models/wrongQuestion.model.js";
+import Exam from "../models/exam.model.js";
 import Subject from "../models/subject.model.js";
 import TimeLine from "../models/timeLine.model.js";
 import Topic from "../models/topic.model.js";
@@ -118,6 +119,7 @@ export const deleteSubject = async (req, res) => {
         await TimeLine.deleteMany({ subject_id: id });
         await QuestionLog.deleteMany({ subject_id: id });
         await WrongQuestion.deleteMany({ subject_id: id });
+        await Exam.deleteMany({ subject_id: id });
         await Topic.deleteMany({ subject_id: id });
         await subject.deleteOne();
 

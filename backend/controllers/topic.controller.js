@@ -4,6 +4,7 @@ import Subject from "../models/subject.model.js";
 import { subjectScope } from "../middleware/profile.js";
 import Topic from "../models/topic.model.js";
 import WrongQuestion from "../models/wrongQuestion.model.js";
+import Exam from "../models/exam.model.js";
 import cloudinary from '../utils/cloudinary.js';
 import { getTodayBR } from '../utils/date.js';
 import { createReviewPlanner } from '../utils/reviewLimit.js';
@@ -297,6 +298,7 @@ export const deleteTopic = async (req, res) => {
         }
 
         await WrongQuestion.deleteMany({ topic_id: { $in: [topic._id, ...subtopics.map((sub) => sub._id)] } });
+        await Exam.deleteMany({ topic_id: { $in: [topic._id, ...subtopics.map((sub) => sub._id)] } });
         if (subtopics.length > 0) await Topic.deleteMany({ parent_id: topic._id });
 
         await topic.deleteOne();

@@ -145,10 +145,11 @@ export const PAGES: GuidePage[] = [
         icon: ListChecks,
         summary: "Transforme o texto de uma prova em questões para resolver.",
         howTo: [
-            "Cole a prova, com as alternativas em linhas separadas, e clique em Gerar questões.",
+            "Escolha o assunto, cole a prova com as alternativas em linhas separadas e clique em Gerar questões.",
             "Marque a resposta, risque alternativas com a tesoura e rabisque com o lápis.",
             "Com o gabarito no fim do texto, o botão Corrigir mostra seus acertos.",
-            "A prova em andamento fica salva neste navegador.",
+            "Depois de corrigir, use Registrar no desempenho para somar o resultado ao assunto.",
+            "A prova fica em Provas salvas, para refazer quando quiser.",
         ],
     },
     {

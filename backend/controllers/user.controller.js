@@ -7,6 +7,7 @@ import Topic from '../models/topic.model.js';
 import Note from '../models/note.model.js';
 import QuestionLog from '../models/questionLog.model.js';
 import WrongQuestion from '../models/wrongQuestion.model.js';
+import Exam from '../models/exam.model.js';
 import StudyCycle from '../models/studyCycle.model.js';
 import CycleHistory from '../models/cycleHistory.model.js';
 import cloudinary from '../utils/cloudinary.js';
@@ -474,6 +475,7 @@ export const deleteUserAdmin = async (req, res) => {
             deleteNotesWithAttachments({ user_id: id }),
             QuestionLog.deleteMany({ user_id: id }),
             WrongQuestion.deleteMany({ user_id: id }),
+            Exam.deleteMany({ user_id: id }),
             StudyCycle.deleteMany({ user_id: id }),
             CycleHistory.deleteMany({ user_id: id }),
             Flashcard.deleteMany({ user_id: id }),
