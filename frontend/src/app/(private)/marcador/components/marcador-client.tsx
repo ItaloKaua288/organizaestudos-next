@@ -1,7 +1,11 @@
 "use client";
 
+import { getCycleAction } from "@/actions/cycle.actions";
 import { deleteExamAction, getExamAction, getExamsAction, saveExamAction, saveExamResultAction } from "@/actions/exams.actions";
 import { createQuestionLogsAction, getQuestionStatsAction } from "@/actions/questions.actions";
+import { getTopicsAction } from "@/actions/topics.actions";
+import { getPendingTopicsBySubject } from "@/app/(private)/cronograma/components/cycle-utils";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { TopicPicker, type QuestionGroup } from "@/components/question-log-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -96,6 +100,8 @@ export function MarcadorClient() {
     const [groups, setGroups] = useState<QuestionGroup[] | null>(null);
     const [exams, setExams] = useState<SavedExam[]>([]);
     const [busy, setBusy] = useState(false);
+    // Questões validadas aguardando o estudante confirmar o assunto escolhido.
+    const [pendingGenerate, setPendingGenerate] = useState<{ topicId: string; source: string; parsed: ParsedQuestion[] } | null>(null);
 
     const { text, questions, strokes, seconds, corrected, open, topicId, examTopicId, examId, registered } = session;
     const update = (changes: Partial<Session>) => setSession((current) => ({ ...current, ...changes }));
@@ -114,8 +120,31 @@ export function MarcadorClient() {
     };
 
     useEffect(() => {
-        getQuestionStatsAction()
-            .then((stats) => setGroups(stats.subjects))
+        Promise.all([
+            getQuestionStatsAction(),
+            // A matéria atual do ciclo define o assunto pré-selecionado; se falhar, o campo fica vazio.
+            getCycleAction().catch(() => null),
+            getTopicsAction().catch(() => []),
+        ])
+            .then(([stats, cycle, topics]) => {
+                setGroups(stats.subjects);
+
+                const currentSession = cycle?.sessions.find((session) => session.id === cycle.currentSessionId);
+                if (!currentSession || currentSession.kind === "REVISAO") return;
+
+                const subjectId = currentSession.subject.id;
+                const group = stats.subjects.find((item) => item.id === subjectId);
+                if (!group || group.topics.length === 0) return;
+
+                // Mesma regra do ciclo: primeiro assunto pendente da matéria; sem pendente, o primeiro da matéria.
+                const pendingTopic = getPendingTopicsBySubject(topics)[subjectId];
+                const topic = (pendingTopic && group.topics.find((item) => item.id === pendingTopic.id)) || group.topics[0];
+                if (!topic) return;
+
+                // Sempre parte da matéria atual do ciclo ao abrir a página, mesmo que o navegador
+                // tenha guardado outro assunto de uma visita anterior.
+                setSession((current) => (current.topicId === topic.id ? current : { ...current, topicId: topic.id }));
+            })
             .catch(() => {
                 setGroups([]);
                 toast.error("Não foi possível carregar os assuntos.");
@@ -165,8 +194,8 @@ export function MarcadorClient() {
         if (!topic && groups.some((group) => group.topics.length > 0)) return setError("Escolha o assunto das questões.");
         const parsed = parseQuestions(text);
         if (parsed.length === 0) return setError("Nenhuma questão encontrada. Confira se cada alternativa está em uma linha, começando com A), B)…");
+        if (topic) return setPendingGenerate({ topicId: topic, source: text, parsed });
         start(text, parsed, topic, "");
-        if (topic) void save(topic, text, parsed.length);
     };
 
     const correct = () => {
@@ -280,6 +309,20 @@ export function MarcadorClient() {
                     </CardContent>
                 </Card>
                 {exams.length > 0 && <SavedExams exams={exams} busy={busy} onRedo={(exam) => void redoSaved(exam)} onDelete={(exam) => void removeSaved(exam)} />}
+                <ConfirmDialog
+                    open={pendingGenerate !== null}
+                    onOpenChange={(next) => { if (!next) setPendingGenerate(null); }}
+                    title="Confirmar assunto das questões"
+                    description={`Você está gerando questões para “${findTopic(pendingGenerate?.topicId ?? "")}”. É este o assunto desejado?`}
+                    confirmLabel="Sim, gerar questões"
+                    onConfirm={() => {
+                        if (!pendingGenerate) return;
+                        const { topicId: topic, source, parsed } = pendingGenerate;
+                        setPendingGenerate(null);
+                        start(source, parsed, topic, "");
+                        void save(topic, source, parsed.length);
+                    }}
+                />
             </div>
         );
     }
