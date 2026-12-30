@@ -42,6 +42,7 @@ const GROUPS: ShortcutGroup[] = [
         title: "Marcador de questões",
         items: [
             { keys: ["Ctrl", "Enter"], label: "Gerar questões ou corrigir" },
+            { keys: ["Botão direito"], label: "Segurar para abrir a roleta de ferramentas" },
             { keys: ["R"], label: "Ligar ou desligar o rabisco (Esc desliga)" },
             { keys: ["1", "2", "3"], label: "Caneta azul, vermelha ou verde" },
             { keys: ["M"], label: "Marca-texto" },

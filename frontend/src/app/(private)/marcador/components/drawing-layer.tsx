@@ -2,8 +2,9 @@
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Eraser, Highlighter, PencilLine, Trash2, Undo2 } from "lucide-react";
+import { Eraser, Highlighter, MousePointer2, PencilLine, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ToolWheel, type WheelItem } from "./tool-wheel";
 
 /** Um traço preso a uma questão, em posições relativas ao cartão dela (acompanha a rolagem). */
 export type Stroke = {
@@ -255,8 +256,26 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
         return () => window.removeEventListener("keydown", onKeyDown);
     });
 
+    const dot = (color: string) => <span className="size-6 rounded-full" style={{ backgroundColor: color }} />;
+    // As funções só rodam ao escolher um item, nunca durante a renderização.
+    const wheel: WheelItem[] = [
+        ...COLORS.map((color) => ({
+            label: color.label,
+            content: dot(color.value),
+            active: active && tool.kind === "pen" && tool.color === color.value,
+            onSelect: () => choose({ kind: "pen", color: color.value }),
+        })),
+        { label: "Marca-texto", content: <Highlighter className="size-5" />, active: active && tool.kind === "marker", onSelect: () => choose({ kind: "marker" }) },
+        { label: "Borracha", content: <Eraser className="size-5" />, active: active && tool.kind === "eraser", onSelect: () => choose({ kind: "eraser" }) },
+        { label: "Desfazer", content: <Undo2 className="size-5" />, onSelect: () => undo() },
+        { label: "Refazer", content: <Redo2 className="size-5" />, onSelect: () => redo() },
+        { label: "Apagar tudo", content: <Trash2 className="size-5" />, onSelect: () => clear() },
+        { label: "Cursor", content: <MousePointer2 className="size-5" />, active: !active, onSelect: () => setActive(false) },
+    ];
+
     return (
         <>
+            <ToolWheel items={wheel} />
             <canvas
                 ref={canvasRef}
                 aria-hidden
