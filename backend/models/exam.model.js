@@ -11,7 +11,9 @@ const examSchema = new mongoose.Schema({
     // Resultado da última correção.
     lastCorrect: { type: Number, default: null },
     lastAnswered: { type: Number, default: null },
-    lastAt: { type: Date, default: null }
+    lastAt: { type: Date, default: null },
+    // Alternativas marcadas na última correção: [{ n, marcada }].
+    lastAnswers: { type: mongoose.Schema.Types.Mixed, default: null }
 }, { timestamps: true });
 
 examSchema.index({ user_id: 1, updatedAt: -1 });

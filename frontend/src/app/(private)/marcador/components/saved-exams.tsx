@@ -14,11 +14,12 @@ const lastResult = (exam: SavedExam) =>
 type Props = {
     exams: SavedExam[];
     busy: boolean;
+    onOpen: (exam: SavedExam) => void;
     onRedo: (exam: SavedExam) => void;
     onDelete: (exam: SavedExam) => void;
 };
 
-export function SavedExams({ exams, busy, onRedo, onDelete }: Props) {
+export function SavedExams({ exams, busy, onOpen, onRedo, onDelete }: Props) {
     // Excluir pede um segundo clique.
     const [confirming, setConfirming] = useState("");
 
@@ -29,13 +30,18 @@ export function SavedExams({ exams, busy, onRedo, onDelete }: Props) {
                 <ul className="mt-2 flex flex-col divide-y">
                     {exams.map((exam) => (
                         <li key={exam.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                            <div className="min-w-0 flex-1 basis-60">
-                                <p className="truncate text-sm font-medium">{exam.subjectTitle} › {exam.topicTitle}</p>
-                                <p className="truncate text-sm text-muted-foreground">{exam.preview}</p>
-                                <p className="text-xs text-muted-foreground">
+                            <button
+                                type="button"
+                                onClick={() => onOpen(exam)}
+                                title="Ver questões da prova"
+                                className="min-w-0 flex-1 basis-60 cursor-pointer rounded-lg text-left outline-none transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40"
+                            >
+                                <span className="block truncate text-sm font-medium">{exam.subjectTitle} › {exam.topicTitle}</span>
+                                <span className="block truncate text-sm text-muted-foreground">{exam.preview}</span>
+                                <span className="block text-xs text-muted-foreground">
                                     {exam.total} {exam.total === 1 ? "questão" : "questões"} · {lastResult(exam)}
-                                </p>
-                            </div>
+                                </span>
+                            </button>
                             <div className="flex gap-1">
                                 <Button variant="outline" size="sm" disabled={busy} onClick={() => onRedo(exam)}>
                                     <RotateCcw aria-hidden /> Refazer

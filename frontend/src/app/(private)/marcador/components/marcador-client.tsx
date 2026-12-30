@@ -14,12 +14,14 @@ import { parseQuestions, type ParsedQuestion } from "@/lib/question-parser";
 import { cn } from "@/lib/utils";
 import type { SavedExam } from "@/types/exam";
 import { BarChart3, Check, Copy, Pencil, RotateCcw, Scissors, Timer } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { DrawingLayer, type Stroke } from "./drawing-layer";
+import { SavedExamDialog } from "./saved-exam-dialog";
 import { SavedExams } from "./saved-exams";
 
 const STORAGE_KEY = "oe:marcador";
+const ANSWERS_KEY = "oe:marcador:answers";
 
 const EXAMPLE = `Questão 01
 Os códigos de viaturas têm 3 algarismos seguidos de 2 letras. Os algarismos vêm de {0,1,2,3,4,5,6}, com repetição, formando um múltiplo de 5 que não começa com 0. As letras, distintas, vêm de {A,B,C,D,E}, não podendo ser A na primeira e E na segunda. O total de códigos é:
@@ -102,6 +104,8 @@ export function MarcadorClient() {
     const [busy, setBusy] = useState(false);
     // Questões validadas aguardando o estudante confirmar o assunto escolhido.
     const [pendingGenerate, setPendingGenerate] = useState<{ topicId: string; source: string; parsed: ParsedQuestion[] } | null>(null);
+    // Prova salva aberta para visualizar as questões.
+    const [viewingExam, setViewingExam] = useState<SavedExam | null>(null);
 
     const { text, questions, strokes, seconds, corrected, open, topicId, examTopicId, examId, registered } = session;
     const update = (changes: Partial<Session>) => setSession((current) => ({ ...current, ...changes }));
@@ -203,7 +207,15 @@ export function MarcadorClient() {
         window.scrollTo(0, 0);
         const keyed = questions.filter((q) => q.gab);
         if (!examId || keyed.length === 0) return;
-        void saveExamResultAction(examId, keyed.filter((q) => q.marcada === q.gab).length, keyed.length).then((result) => {
+        const answers = questions.map((q) => ({ n: q.n, marcada: q.marcada }));
+        try {
+            const stored = JSON.parse(localStorage.getItem(ANSWERS_KEY) ?? "{}") as Record<string, typeof answers>;
+            stored[examId] = answers;
+            localStorage.setItem(ANSWERS_KEY, JSON.stringify(stored));
+        } catch {
+            // Sem espaço ou bloqueado: as respostas continuam indo para o banco.
+        }
+        void saveExamResultAction(examId, keyed.filter((q) => q.marcada === q.gab).length, keyed.length, answers).then((result) => {
             if (result.success) void refreshExams();
         });
     };
@@ -269,6 +281,14 @@ export function MarcadorClient() {
     const changeQuestion = (index: number, changes: Partial<ParsedQuestion>) =>
         update({ questions: questions.map((q, i) => (i === index ? { ...q, ...changes } : q)) });
 
+    // Prova corrigida ainda aberta no marcador: as respostas ficam na sessão local (e servem de fallback).
+    const fallbackAnswers = useMemo(
+        () => (viewingExam && viewingExam.id === examId && corrected && questions.length > 0
+            ? questions.map((q) => ({ n: q.n, marcada: q.marcada }))
+            : null),
+        [viewingExam, examId, corrected, questions],
+    );
+
     if (!open) {
         return (
             <div className="flex flex-col gap-4">
@@ -308,7 +328,23 @@ export function MarcadorClient() {
                         </div>
                     </CardContent>
                 </Card>
-                {exams.length > 0 && <SavedExams exams={exams} busy={busy} onRedo={(exam) => void redoSaved(exam)} onDelete={(exam) => void removeSaved(exam)} />}
+                {exams.length > 0 && (
+                    <SavedExams
+                        exams={exams}
+                        busy={busy}
+                        onOpen={setViewingExam}
+                        onRedo={(exam) => void redoSaved(exam)}
+                        onDelete={(exam) => void removeSaved(exam)}
+                    />
+                )}
+                {viewingExam && (
+                    <SavedExamDialog
+                        key={viewingExam.id}
+                        exam={viewingExam}
+                        fallbackAnswers={fallbackAnswers}
+                        onOpenChange={(next) => { if (!next) setViewingExam(null); }}
+                    />
+                )}
                 <ConfirmDialog
                     open={pendingGenerate !== null}
                     onOpenChange={(next) => { if (!next) setPendingGenerate(null); }}

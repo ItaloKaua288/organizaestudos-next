@@ -52,10 +52,23 @@ export const getExam = async (req, res) => {
     try {
         if (!isId(req.params.id)) return res.status(400).json({ success: false, message: "Invalid id" });
 
-        const exam = await Exam.findOne({ _id: req.params.id, user_id: req.userId }).select("text topic_id").lean();
+        const exam = await Exam.findOne({ _id: req.params.id, user_id: req.userId })
+            .select("text topic_id lastCorrect lastAnswered lastAt lastAnswers")
+            .lean();
         if (!exam) return res.status(404).json({ success: false, message: "Prova não encontrada." });
 
-        res.status(200).json({ success: true, exam: { id: String(exam._id), topicId: String(exam.topic_id), text: exam.text } });
+        res.status(200).json({
+            success: true,
+            exam: {
+                id: String(exam._id),
+                topicId: String(exam.topic_id),
+                text: exam.text,
+                lastCorrect: exam.lastCorrect,
+                lastAnswered: exam.lastAnswered,
+                lastAt: exam.lastAt,
+                lastAnswers: exam.lastAnswers ?? null,
+            },
+        });
     } catch (error) {
         serverError(res, "getExam", error);
     }
@@ -100,9 +113,24 @@ export const saveExamResult = async (req, res) => {
             return res.status(400).json({ success: false, message: "Resultado inválido." });
         }
 
+        // Respostas marcadas (opcional): guardadas para mostrar as questões resolvidas depois.
+        let lastAnswers = null;
+        if (Array.isArray(req.body.answers)) {
+            if (req.body.answers.length > 1000) return res.status(400).json({ success: false, message: "Respostas inválidas." });
+            lastAnswers = [];
+            for (const item of req.body.answers) {
+                const n = Number(item?.n);
+                const marcada = typeof item?.marcada === "string" ? item.marcada.toUpperCase() : "";
+                if (!Number.isInteger(n) || n < 1 || !(marcada === "" || /^[A-E]$/.test(marcada))) {
+                    return res.status(400).json({ success: false, message: "Respostas inválidas." });
+                }
+                lastAnswers.push({ n, marcada });
+            }
+        }
+
         const exam = await Exam.findOneAndUpdate(
             { _id: req.params.id, user_id: req.userId },
-            { lastCorrect: correct, lastAnswered: answered, lastAt: new Date() }
+            { lastCorrect: correct, lastAnswered: answered, lastAt: new Date(), ...(lastAnswers ? { lastAnswers } : {}) }
         );
         if (!exam) return res.status(404).json({ success: false, message: "Prova não encontrada." });
 

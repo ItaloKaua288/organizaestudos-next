@@ -10,3 +10,20 @@ export interface SavedExam {
     lastAnswered: number | null;
     lastAt: string | null;
 }
+
+/** Resposta marcada na última correção da prova. */
+export interface SavedExamAnswer {
+    n: number;
+    marcada: string;
+}
+
+/** Prova salva aberta para visualização (texto completo e último resultado). */
+export interface ExamDetail {
+    id: string;
+    topicId: string;
+    text: string;
+    lastCorrect: number | null;
+    lastAnswered: number | null;
+    lastAt: string | null;
+    lastAnswers: SavedExamAnswer[] | null;
+}

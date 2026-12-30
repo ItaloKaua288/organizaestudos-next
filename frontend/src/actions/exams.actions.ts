@@ -1,7 +1,7 @@
 "use server";
 
 import { getAuthHeaders, getBaseUrl } from "@/lib/api.utils";
-import type { SavedExam } from "@/types/exam";
+import type { ExamDetail, SavedExam, SavedExamAnswer } from "@/types/exam";
 
 type Result<T = object> = ({ success: true; message: string } & T) | { success: false; message: string };
 
@@ -26,15 +26,15 @@ export async function getExamsAction() {
 }
 
 export async function getExamAction(id: string) {
-    return send<{ exam: { id: string; topicId: string; text: string } }>(`/${encodeURIComponent(id)}`, "GET", undefined, "Falha ao abrir a prova.");
+    return send<{ exam: ExamDetail }>(`/${encodeURIComponent(id)}`, "GET", undefined, "Falha ao abrir a prova.");
 }
 
 export async function saveExamAction(topicId: string, text: string, total: number) {
     return send<{ id: string }>("", "POST", { topic_id: topicId, text, total }, "Falha da API ao salvar a prova.");
 }
 
-export async function saveExamResultAction(id: string, correct: number, answered: number) {
-    return send(`/${encodeURIComponent(id)}/result`, "PATCH", { correct, answered }, "Falha da API ao salvar o resultado.");
+export async function saveExamResultAction(id: string, correct: number, answered: number, answers?: SavedExamAnswer[]) {
+    return send(`/${encodeURIComponent(id)}/result`, "PATCH", { correct, answered, ...(answers ? { answers } : {}) }, "Falha da API ao salvar o resultado.");
 }
 
 export async function deleteExamAction(id: string) {
