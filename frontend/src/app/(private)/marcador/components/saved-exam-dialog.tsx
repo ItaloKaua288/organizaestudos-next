@@ -71,22 +71,25 @@ export function SavedExamDialog({ exam, onOpenChange, fallbackAnswers = null }: 
 
     return (
         <Dialog open={exam !== null} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-3xl">
-                <DialogHeader>
-                    <DialogTitle>Questões da prova</DialogTitle>
-                    <DialogDescription>
-                        {exam ? `${exam.subjectTitle} › ${exam.topicTitle}` : ""}
-                    </DialogDescription>
-                </DialogHeader>
+            <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+                <div className="shrink-0 border-b px-6 pt-6 pb-4 pr-12">
+                    <DialogHeader>
+                        <DialogTitle>Questões da prova</DialogTitle>
+                        <DialogDescription>
+                            {exam.subjectTitle} › {exam.topicTitle}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {!loading && !error && detail && (
+                        <p className="mt-2 text-sm text-muted-foreground">{resultSummary}</p>
+                    )}
+                </div>
 
-                {loading && <p className="py-8 text-center text-sm text-muted-foreground">Carregando questões…</p>}
-                {error && <p role="alert" className="py-8 text-center text-sm text-destructive">{error}</p>}
+                <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+                    {loading && <p className="py-8 text-center text-sm text-muted-foreground">Carregando questões…</p>}
+                    {error && <p role="alert" className="py-8 text-center text-sm text-destructive">{error}</p>}
 
-                {!loading && !error && detail && (
-                    <>
-                        <p className="text-sm text-muted-foreground">{resultSummary}</p>
-
-                        {questions.length === 0 ? (
+                    {!loading && !error && detail && (
+                        questions.length === 0 ? (
                             <p className="py-8 text-center text-sm text-muted-foreground">Não foi possível ler as questões desta prova.</p>
                         ) : (
                             <ol className="flex flex-col gap-4">
@@ -149,11 +152,11 @@ export function SavedExamDialog({ exam, onOpenChange, fallbackAnswers = null }: 
                                     </li>
                                 ))}
                             </ol>
-                        )}
-                    </>
-                )}
+                        )
+                    )}
+                </div>
 
-                <DialogFooter>
+                <DialogFooter className="mx-0 mb-0 shrink-0">
                     <DialogClose render={<Button type="button" variant="outline" />}>Fechar</DialogClose>
                 </DialogFooter>
             </DialogContent>
