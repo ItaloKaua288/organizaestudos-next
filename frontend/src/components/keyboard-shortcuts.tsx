@@ -39,6 +39,19 @@ const GROUPS: ShortcutGroup[] = [
         ],
     },
     {
+        title: "Marcador de questões",
+        items: [
+            { keys: ["Ctrl", "Enter"], label: "Gerar questões ou corrigir" },
+            { keys: ["R"], label: "Ligar ou desligar o rabisco (Esc desliga)" },
+            { keys: ["1", "2", "3"], label: "Caneta azul, vermelha ou verde" },
+            { keys: ["M"], label: "Marca-texto" },
+            { keys: ["B"], label: "Borracha" },
+            { keys: ["Ctrl", "Z"], label: "Desfazer o rabisco" },
+            { keys: ["Ctrl", "Y"], label: "Refazer o que foi desfeito" },
+            { keys: ["Delete"], label: "Apagar todos os rabiscos" },
+        ],
+    },
+    {
         title: "Ir para",
         items: Object.entries(GO_TO).map(([key, { label }]) => ({ keys: ["G", key.toUpperCase()], label })),
     },
@@ -132,7 +145,7 @@ export function KeyboardShortcuts({ open, onOpenChange }: { open: boolean; onOpe
     return (
         <>
             <Dialog open={open} onOpenChange={onOpenChange}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Atalhos de teclado</DialogTitle>
                         <DialogDescription>Não funcionam enquanto você digita em um campo de texto.</DialogDescription>
@@ -149,7 +162,7 @@ export function KeyboardShortcuts({ open, onOpenChange }: { open: boolean; onOpe
                                             <span className="flex shrink-0 items-center gap-1">
                                                 {item.keys.map((key, index) => (
                                                     <span key={key + index} className="flex items-center gap-1">
-                                                        {index > 0 && <span className="text-xs text-muted-foreground">{group.title === "Ir para" ? "depois" : "+"}</span>}
+                                                        {index > 0 && <span className="text-xs text-muted-foreground">{group.title === "Ir para" ? "depois" : /^\d$/.test(key) ? "ou" : "+"}</span>}
                                                         <Kbd>{key}</Kbd>
                                                     </span>
                                                 ))}

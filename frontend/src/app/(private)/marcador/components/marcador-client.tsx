@@ -109,6 +109,23 @@ export function MarcadorClient() {
         window.scrollTo(0, 0);
     };
 
+    // Ctrl+Enter: gera as questões (na tela do texto) ou corrige a prova.
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.repeat) return;
+            if (document.querySelector('[role="dialog"]')) return;
+            event.preventDefault();
+            if (!open) generate();
+            else if (!corrected) {
+                update({ corrected: true });
+                window.scrollTo(0, 0);
+            }
+        };
+
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    });
+
     const redo = () => {
         setRound((value) => value + 1);
         update({ questions: questions.map((q) => ({ ...q, marcada: "", cortadas: [] })), strokes: [], seconds: 0, corrected: false });
@@ -144,7 +161,7 @@ export function MarcadorClient() {
                     />
                     <p role="alert" className="text-sm text-destructive empty:hidden">{error}</p>
                     <div className="flex flex-wrap gap-2">
-                        <Button onClick={generate}>Gerar questões</Button>
+                        <Button onClick={generate} title="Ctrl+Enter">Gerar questões</Button>
                         <Button variant="outline" onClick={() => update({ text: EXAMPLE })}>Usar exemplo</Button>
                         <Button variant="outline" onClick={() => void copyPrompt()}>
                             <Copy aria-hidden />
@@ -246,7 +263,7 @@ export function MarcadorClient() {
                     <Button variant="outline" size="sm" onClick={redo}>
                         <RotateCcw aria-hidden /> Refazer
                     </Button>
-                    <Button size="sm" disabled={corrected} onClick={() => { update({ corrected: true }); window.scrollTo(0, 0); }}>
+                    <Button size="sm" title="Ctrl+Enter" disabled={corrected} onClick={() => { update({ corrected: true }); window.scrollTo(0, 0); }}>
                         <Check aria-hidden /> Corrigir
                     </Button>
                 </div>

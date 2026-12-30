@@ -34,9 +34,9 @@ type Props = {
     onChange: (strokes: Stroke[]) => void;
 };
 
-function ToolButton({ label, pressed = false, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: React.ReactNode }) {
+function ToolButton({ label, hint, pressed = false, onClick, children }: { label: string; hint: string; pressed?: boolean; onClick: () => void; children: React.ReactNode }) {
     return (
-        <Button variant="ghost" size="icon" aria-label={label} title={label} aria-pressed={pressed} onClick={onClick} className={cn("glass-popover rounded-full", pressed && "ring-3 ring-primary")}>
+        <Button variant="ghost" size="icon" aria-label={label} title={`${label} (${hint})`} aria-pressed={pressed} onClick={onClick} className={cn("glass-popover rounded-full", pressed && "ring-3 ring-primary")}>
             {children}
         </Button>
     );
@@ -51,6 +51,10 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
     const current = useRef<Stroke | null>(null);
     const fingers = useRef(new Map<number, number>());
     const middle = useRef(0);
+    // Estados anteriores dos rabiscos (para desfazer) e os desfeitos (para refazer).
+    const past = useRef<Stroke[][]>(initial.map((_, index) => initial.slice(0, index)));
+    const future = useRef<Stroke[][]>([]);
+    const goKeyAt = useRef(0);
 
     const card = useCallback((index: number) => listRef.current?.children[index], [listRef]);
 
@@ -125,7 +129,7 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
         if (event.pointerType === "touch") {
             fingers.current.set(event.pointerId, event.clientY);
             if (fingers.current.size > 1) {
-                if (current.current) strokes.current = strokes.current.slice(0, -1);
+                if (current.current) strokes.current = past.current.pop() ?? [];
                 current.current = null;
                 middle.current = average();
                 paint();
@@ -146,6 +150,8 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
             p: [],
         };
         addPoint(stroke, event);
+        past.current.push(strokes.current);
+        future.current = [];
         current.current = stroke;
         strokes.current = [...strokes.current, stroke];
         paint();
@@ -174,11 +180,80 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
         onChange(strokes.current);
     };
 
-    const replace = (next: Stroke[]) => {
+    const show = (next: Stroke[]) => {
         strokes.current = next;
         paint();
         onChange(next);
     };
+
+    const undo = () => {
+        const previous = past.current.pop();
+        if (!previous) return;
+        future.current.push(strokes.current);
+        show(previous);
+    };
+
+    const redo = () => {
+        const next = future.current.pop();
+        if (!next) return;
+        past.current.push(strokes.current);
+        show(next);
+    };
+
+    const clear = () => {
+        if (strokes.current.length === 0) return;
+        past.current.push(strokes.current);
+        future.current = [];
+        show([]);
+    };
+
+    const choose = (next: Tool) => {
+        setTool(next);
+        setActive(true);
+    };
+
+    // Atalhos (a lista aparece com "?"). Sem lista de dependências: sempre usa o estado atual.
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement | null;
+            if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+            if (document.querySelector('[role="dialog"]') || event.altKey) return;
+
+            const key = event.key.toLowerCase();
+
+            if (event.ctrlKey || event.metaKey) {
+                if (key === "z" && !event.shiftKey) undo();
+                else if (key === "y" || (key === "z" && event.shiftKey)) redo();
+                else return;
+                event.preventDefault();
+                return;
+            }
+
+            if (event.repeat) return;
+
+            // Depois de "G", a letra seguinte é do atalho de navegação do site.
+            if (key === "g") {
+                goKeyAt.current = event.timeStamp;
+                return;
+            }
+            if (goKeyAt.current && event.timeStamp - goKeyAt.current < 1500) {
+                goKeyAt.current = 0;
+                return;
+            }
+
+            if (key === "r") setActive((value) => !value);
+            else if (key === "escape") setActive(false);
+            else if (key === "m") choose({ kind: "marker" });
+            else if (key === "b") choose({ kind: "eraser" });
+            else if (key === "delete") clear();
+            else if (COLORS[Number(key) - 1]) choose({ kind: "pen", color: COLORS[Number(key) - 1].value });
+            else return;
+            event.preventDefault();
+        };
+
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    });
 
     return (
         <>
@@ -193,19 +268,19 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
             />
             {/* No canto de baixo: em cima fica a barra de navegação. */}
             <div className="fixed right-3 bottom-60 z-40 flex flex-col-reverse items-center gap-2 xl:bottom-6">
-                <ToolButton label={active ? "Parar de rabiscar" : "Rabiscar"} pressed={active} onClick={() => setActive((value) => !value)}>
+                <ToolButton label={active ? "Parar de rabiscar" : "Rabiscar"} hint="R" pressed={active} onClick={() => setActive((value) => !value)}>
                     <PencilLine aria-hidden />
                 </ToolButton>
                 {active && (
                     <>
-                        {COLORS.map((color) => {
+                        {COLORS.map((color, index) => {
                             const pressed = tool.kind === "pen" && tool.color === color.value;
                             return (
                                 <button
                                     key={color.value}
                                     type="button"
                                     aria-label={color.label}
-                                    title={color.label}
+                                    title={`${color.label} (${index + 1})`}
                                     aria-pressed={pressed}
                                     onClick={() => setTool({ kind: "pen", color: color.value })}
                                     className={cn("size-7 cursor-pointer rounded-full border-2 border-background outline-none focus-visible:ring-3 focus-visible:ring-ring/60", pressed && "ring-3 ring-primary")}
@@ -213,10 +288,10 @@ export function DrawingLayer({ listRef, initial, onChange }: Props) {
                                 />
                             );
                         })}
-                        <ToolButton label="Marca-texto" pressed={tool.kind === "marker"} onClick={() => setTool({ kind: "marker" })}><Highlighter aria-hidden /></ToolButton>
-                        <ToolButton label="Borracha" pressed={tool.kind === "eraser"} onClick={() => setTool({ kind: "eraser" })}><Eraser aria-hidden /></ToolButton>
-                        <ToolButton label="Desfazer" onClick={() => replace(strokes.current.slice(0, -1))}><Undo2 aria-hidden /></ToolButton>
-                        <ToolButton label="Apagar rabiscos" onClick={() => replace([])}><Trash2 aria-hidden /></ToolButton>
+                        <ToolButton label="Marca-texto" hint="M" pressed={tool.kind === "marker"} onClick={() => setTool({ kind: "marker" })}><Highlighter aria-hidden /></ToolButton>
+                        <ToolButton label="Borracha" hint="B" pressed={tool.kind === "eraser"} onClick={() => setTool({ kind: "eraser" })}><Eraser aria-hidden /></ToolButton>
+                        <ToolButton label="Desfazer" hint="Ctrl+Z" onClick={() => undo()}><Undo2 aria-hidden /></ToolButton>
+                        <ToolButton label="Apagar rabiscos" hint="Delete" onClick={() => clear()}><Trash2 aria-hidden /></ToolButton>
                     </>
                 )}
             </div>
