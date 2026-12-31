@@ -195,7 +195,13 @@ export function EssayEditor({ html, title, onChange, onLines, limit = 30, onLimi
                         <div key={i} style={{ height: LINE, lineHeight: `${LINE}px` }} className={cn(!!onChange && i >= limit && "font-bold text-red-600")}>{i + 1}</div>
                     ))}
                 </div>
-                <div className="shrink-0 pl-[12px]" style={{ width: TEXT_W + 12, minHeight: (onChange ? rows : lines) * LINE, backgroundImage: `repeating-linear-gradient(transparent 0 ${LINE - 1}px, #cbd5e1 ${LINE - 1}px ${LINE}px)` }}>
+                <div className="relative shrink-0 pl-[12px]" style={{ width: TEXT_W + 12, minHeight: (onChange ? rows : lines) * LINE }}>
+                    {/* Pauta com bordas: um fundo em degradê perde linhas quando o zoom é reduzido. */}
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0">
+                        {Array.from({ length: onChange ? rows : lines }, (_, i) => (
+                            <div key={i} className="border-b border-slate-300" style={{ height: LINE }} />
+                        ))}
+                    </div>
                     <div ref={sheet} className="relative" style={{ top: DROP, fontSize: FONT, lineHeight: `${LINE}px` }}>
                         <EditorContent editor={editor} className={cn(paperFont.className, "break-words [&_span[style*=font-size]]:leading-[0] [&_.ProseMirror]:outline-none [&_li]:!m-0 [&_ol]:!my-0 [&_ol]:list-decimal [&_ol]:pl-[32px] [&_p]:!m-0 [&_p]:indent-[48px] [&_li_p]:indent-0 [&_ul]:!my-0 [&_ul]:list-disc [&_ul]:pl-[32px]")} />
                     </div>

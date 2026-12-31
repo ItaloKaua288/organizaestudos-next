@@ -8,6 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Essay, EssayCriterionDefinition, EssayInput } from "@/types/essay";
 import { useEffect, useRef, useState } from "react";
 import { EssayEditor, textToHtml } from "./essay-editor";
+import { EssaySupportPanel } from "./essay-support-panel";
+import { EssaySkeleton } from "@/types/essaySkeleton";
+import { Repertoire } from "@/types/repertoire";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { Plus } from "lucide-react";
@@ -22,6 +25,8 @@ type EssayDialogProps = {
     essay: Essay | null;
     /** Critérios do perfil, usados em uma redação nova. */
     criteria: EssayCriterionDefinition[];
+    repertoires: Repertoire[];
+    skeletons: EssaySkeleton[];
     isBusy: boolean;
     onSubmit: (input: EssayInput) => void;
 };
@@ -35,7 +40,7 @@ export function EssayDialog(props: EssayDialogProps) {
     );
 }
 
-function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDialogProps) {
+function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBusy, onSubmit }: EssayDialogProps) {
     const definition = essay ? essay.criteria : criteria;
 
     const [theme, setTheme] = useState(essay?.theme ?? "");
@@ -188,7 +193,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                     {running ? "Pausar" : "Cronometrar"}
                     {seconds > 0 && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}
                 </Button>
-                <Button type="button" variant="outline" aria-pressed={showScratch} onClick={() => setShowScratch((v) => !v)}>{showScratch ? "Esconder anotações" : "Anotações"}</Button>
+                <Button type="button" variant="outline" aria-pressed={showScratch} onClick={() => setShowScratch((v) => !v)}>{showScratch ? "Esconder apoio" : "Apoio à escrita"}</Button>
                 <Button type="button" variant="outline" aria-pressed={focus} onClick={() => setFocus((v) => !v)}>{focus ? "Mostrar painel" : "Modo foco"}</Button>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>Fechar</Button>
                 {(!essay || essay.draft) && <Button type="button" variant="secondary" onClick={() => submit(true)} disabled={isBusy}>Salvar rascunho</Button>}
@@ -202,14 +207,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                         {ready && <EssayEditor key={version} title={theme} html={textHtml} onLines={setAutoLines} limit={limit} onLimit={changeLimit} onChange={(html, plain) => { setTextHtml(html); setText(plain); }} />}
                     </div>
                 </main>
-                {showScratch && (
-                    <section className="order-first flex h-64 shrink-0 flex-col gap-2 border-b p-3 lg:order-none lg:h-auto lg:w-80 lg:border-b-0 lg:border-l">
-                        <Label htmlFor="essay-scratch">Anotações e ideias</Label>
-                        <textarea id="essay-scratch" lang="pt-BR" value={scratch} maxLength={10000} onChange={(event) => setScratch(event.target.value)}
-                            placeholder="Tese, argumentos, repertório, trechos soltos…"
-                            className="min-h-0 flex-1 resize-none rounded-sm bg-white p-4 text-sm leading-relaxed text-slate-900 shadow-lg outline-none placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-ring" />
-                    </section>
-                )}
+                {showScratch && <EssaySupportPanel scratch={scratch} onScratch={setScratch} repertoires={repertoires} skeletons={skeletons} />}
                 <aside className={cn("flex shrink-0 flex-col gap-4 p-4 lg:w-96 lg:overflow-y-auto lg:border-l", focus && "hidden")}>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
                     <div className="flex flex-col gap-1.5">

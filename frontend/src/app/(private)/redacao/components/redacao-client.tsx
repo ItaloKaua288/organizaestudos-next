@@ -405,7 +405,7 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
                     void handleDelete(essay);
                 }}
             />
-            <EssayDialog open={essayDialogOpen} onOpenChange={setEssayDialogOpen} essay={editing} criteria={criteria} isBusy={isBusy} onSubmit={(input) => void handleSubmit(input)} />
+            <EssayDialog open={essayDialogOpen} onOpenChange={setEssayDialogOpen} essay={editing} criteria={criteria} repertoires={repertoires} skeletons={skeletons} isBusy={isBusy} onSubmit={(input) => void handleSubmit(input)} />
             <CriteriaDialog open={criteriaOpen} onOpenChange={setCriteriaOpen} criteria={criteria} isBusy={isBusy} onSave={(next) => void handleSaveCriteria(next)} />
         </div>
     );
