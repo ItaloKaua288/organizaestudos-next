@@ -97,7 +97,7 @@ function EssayDetail({ essay, onClose, onEdit, onDelete, disabled }: { essay: Es
 
     return (
         <Dialog open={essay !== null} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="flex max-h-[90dvh] w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+            <DialogContent className="flex max-h-[90dvh] w-[95vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-[54rem]">
                 {current && level && (
                     <>
                         <DialogHeader className="shrink-0 gap-2 border-b px-5 py-4 pr-12">
@@ -109,7 +109,7 @@ function EssayDetail({ essay, onClose, onEdit, onDelete, disabled }: { essay: Es
                             </DialogDescription>
                         </DialogHeader>
 
-                        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-5">
+                        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-auto px-5 py-5">
                             <div className="flex items-baseline gap-3">
                                 <p className="text-4xl font-semibold leading-none tabular-nums">
                                     <span className={level.text}>{formatScore(current.totalScore)}</span>
@@ -160,7 +160,7 @@ function EssayDetail({ essay, onClose, onEdit, onDelete, disabled }: { essay: Es
                             )}
 
                             {current.text.trim() !== "" && (
-                                <section>
+                                <section className="shrink-0 overflow-x-auto">
                                     <h4 className="mb-2 text-sm font-medium">Texto</h4>
                                     <EssayEditor key={current.id + current.textHtml + current.text} title={current.theme} html={current.textHtml || textToHtml(current.text)} />
                                 </section>

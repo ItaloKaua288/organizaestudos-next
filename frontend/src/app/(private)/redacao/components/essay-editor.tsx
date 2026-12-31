@@ -5,8 +5,16 @@ import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState } from "react";
 import { Bold, Italic, Underline, Strikethrough, List, ListOrdered, Undo, Redo, FileDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { paperFont } from "@/lib/fonts";
 
-const LINE = 32;
+// Folha A4 (210 × 297 mm) em pixels CSS (96 por polegada). Fixa em qualquer tela.
+const PAGE_W = 794;
+const PAGE_H = 1123;
+const LINE = 30; // pauta de ~8 mm
+const FONT = 17; // tamanho padrão da letra
+const DROP = 4; // desce o texto para ele assentar sobre a pauta
+const TEXT_W = 668; // largura da linha escrita (~177 mm)
+const INDENT = 48; // recuo de parágrafo (~1,25 cm)
 // Tamanhos que cabem na pauta.
 const SIZES = [12, 14, 16, 18, 20, 24];
 
@@ -106,25 +114,41 @@ export function EssayEditor({ html, title, onChange, onLines, limit = 30, onLimi
     const exportPdf = () => {
         const page = window.open("", "_blank");
         if (!page || !editor) return;
-        page.document.write('<!doctype html><meta charset="utf-8"><style>@page{size:A4;margin:25mm}body{font:12pt/2 Georgia,serif}h1{font-size:14pt;text-align:center}p{margin:0;text-indent:2em}li p{text-indent:0}mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style><h1></h1>' + editor.getHTML());
+        // A janela de impressão precisa receber a mesma fonte usada na tela.
+        const faces = Array.from(document.styleSheets).flatMap((styles) => {
+            try {
+                return Array.from(styles.cssRules)
+                    .filter((rule) => rule instanceof CSSFontFaceRule && rule.cssText.includes("Tinos"))
+                    .map((rule) => rule.cssText.replace(/url\("?([^")]+)"?\)/g, (_, url) => `url("${new URL(url, styles.href ?? location.href)}")`));
+            } catch {
+                return [];
+            }
+        }).join("");
+        // Mesma largura, letra e altura de linha da tela: o PDF quebra as linhas nos mesmos pontos.
+        const css = `${faces}@page{size:A4;margin:96px 56px 48px 69px}body{margin:0;width:${TEXT_W}px;font:${FONT}px/${LINE}px ${paperFont.style.fontFamily};font-variant-ligatures:none;overflow-wrap:break-word}h1{margin:0;font-size:${FONT}px;line-height:${LINE}px;text-align:center}p{margin:0;min-height:${LINE}px;text-indent:${INDENT}px;white-space:pre-wrap}ul,ol{margin:0;padding-left:32px}li p{text-indent:0}span[style*="font-size"]{line-height:0}mark{-webkit-print-color-adjust:exact;print-color-adjust:exact}`;
+        page.document.write(`<!doctype html><meta charset="utf-8"><style>${css}</style><h1></h1>${editor.getHTML()}`);
         page.document.title = title || "Redação";
         page.document.querySelector("h1")!.textContent = title;
         page.document.close();
-        page.focus();
-        page.print();
+        void page.document.body.offsetHeight; // força o layout, que pede a fonte
+        void page.document.fonts.ready.then(() => {
+            page.focus();
+            page.print();
+        });
     };
 
     const rows = Math.max(limit, lines);
 
     return (
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex w-max min-w-full flex-col gap-3">
             {!onChange && (
                 <button type="button" onClick={exportPdf} className="flex items-center gap-2 self-end rounded-lg border px-3 py-1.5 text-sm hover:bg-foreground/10">
                     <FileDown className="size-4" /> Baixar PDF
                 </button>
             )}
             {onChange && editor && (
-                <div role="toolbar" aria-label="Formatação" className="sticky top-0 z-10 flex flex-wrap gap-1 rounded-xl border bg-popover p-1 shadow-sm">
+                <div className="sticky top-0 left-0 z-10 flex w-[100cqw] justify-center">
+                <div role="toolbar" aria-label="Formatação" className="flex flex-wrap justify-center gap-1 rounded-xl border bg-popover p-1 shadow-sm">
                     <select aria-label="Tamanho da letra" title="Tamanho da letra" value={size} className="rounded-lg bg-popover px-2 text-sm"
                         onChange={(event) => {
                             const value = Number(event.target.value);
@@ -161,16 +185,19 @@ export function EssayEditor({ html, title, onChange, onLines, limit = 30, onLimi
                         ))}
                     </div>
                 </div>
+                </div>
             )}
-            <div className={cn("flex w-full max-w-[46rem] rounded-sm bg-white py-10 pr-4 text-slate-900 shadow-lg sm:pr-10", !onChange && "py-4")}>
-                <div aria-hidden className="w-9 shrink-0 select-none border-r border-red-300 pr-2 text-right text-xs tabular-nums text-slate-400">
+            {/* Tamanho fixo de A4: em telas menores a folha rola em vez de encolher. */}
+            <div className="mx-auto flex shrink-0 items-start rounded-sm bg-white py-[96px] pr-[57px] text-slate-900 shadow-lg [text-size-adjust:none] [-webkit-text-size-adjust:none]"
+                style={{ width: PAGE_W, minHeight: PAGE_H }}>
+                <div aria-hidden className="ml-[21px] w-[36px] shrink-0 select-none border-r border-red-300 pr-[8px] text-right text-[12px] tabular-nums text-slate-400">
                     {Array.from({ length: onChange ? rows : lines }, (_, i) => (
                         <div key={i} style={{ height: LINE, lineHeight: `${LINE}px` }} className={cn(!!onChange && i >= limit && "font-bold text-red-600")}>{i + 1}</div>
                     ))}
                 </div>
-                <div className="min-w-0 flex-1 pl-3" style={{ backgroundImage: `repeating-linear-gradient(transparent 0 ${LINE - 1}px, #cbd5e1 ${LINE - 1}px ${LINE}px)` }}>
-                    <div ref={sheet}>
-                        <EditorContent editor={editor} className="font-serif text-[1.05rem] leading-8 break-words [&_.ProseMirror]:outline-none [&_li]:!m-0 [&_ol]:!my-0 [&_ol]:list-decimal [&_ol]:pl-8 [&_p]:!m-0 [&_p]:indent-8 [&_li_p]:indent-0 [&_ul]:!my-0 [&_ul]:list-disc [&_ul]:pl-8" />
+                <div className="shrink-0 pl-[12px]" style={{ width: TEXT_W + 12, minHeight: (onChange ? rows : lines) * LINE, backgroundImage: `repeating-linear-gradient(transparent 0 ${LINE - 1}px, #cbd5e1 ${LINE - 1}px ${LINE}px)` }}>
+                    <div ref={sheet} className="relative" style={{ top: DROP, fontSize: FONT, lineHeight: `${LINE}px` }}>
+                        <EditorContent editor={editor} className={cn(paperFont.className, "break-words [&_span[style*=font-size]]:leading-[0] [&_.ProseMirror]:outline-none [&_li]:!m-0 [&_ol]:!my-0 [&_ol]:list-decimal [&_ol]:pl-[32px] [&_p]:!m-0 [&_p]:indent-[48px] [&_li_p]:indent-0 [&_ul]:!my-0 [&_ul]:list-disc [&_ul]:pl-[32px]")} />
                     </div>
                 </div>
             </div>

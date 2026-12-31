@@ -196,8 +196,11 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
             </DialogHeader>
 
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-                <main className="shrink-0 bg-foreground/5 p-3 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto">
-                    {ready && <EssayEditor key={version} title={theme} html={textHtml} onLines={setAutoLines} limit={limit} onLimit={changeLimit} onChange={(html, plain) => { setTextHtml(html); setText(plain); }} />}
+                <main className="h-[80%] shrink-0 overflow-auto bg-foreground/5 p-3 lg:h-auto lg:min-h-0 lg:min-w-0 lg:flex-1 lg:shrink">
+                    {/* O contêiner fica dentro da área rolável para não contar a barra de rolagem. */}
+                    <div className="@container">
+                        {ready && <EssayEditor key={version} title={theme} html={textHtml} onLines={setAutoLines} limit={limit} onLimit={changeLimit} onChange={(html, plain) => { setTextHtml(html); setText(plain); }} />}
+                    </div>
                 </main>
                 {showScratch && (
                     <section className="order-first flex h-64 shrink-0 flex-col gap-2 border-b p-3 lg:order-none lg:h-auto lg:w-80 lg:border-b-0 lg:border-l">
