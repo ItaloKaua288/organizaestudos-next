@@ -28,12 +28,17 @@ interface CreateNoteDialogProps {
     /** Título e tags já preenchidos ao abrir. */
     initialTitle?: string
     initialTags?: string[]
+    /** Conteúdo (HTML) já preenchido no editor ao abrir. */
+    initialContent?: string
+    /** Quando informado, mostra a escolha da matéria dentro do diálogo. */
+    subjectOptions?: { id: string; title: string }[]
+    onSubjectChange?: (id: string) => void
     /** Esconde o botão "Nova Nota" (quando o diálogo é aberto por outro lugar). */
     hideTrigger?: boolean
 }
 
-export function CreateNoteDialog({ subjectId, tagSuggestions, open, onOpenChange, initialTitle, initialTags, hideTrigger }: CreateNoteDialogProps) {
-    const [conteudo, setConteudo] = useState("")
+export function CreateNoteDialog({ subjectId, tagSuggestions, open, onOpenChange, initialTitle, initialTags, hideTrigger, initialContent = "", subjectOptions, onSubjectChange }: CreateNoteDialogProps) {
+    const [conteudo, setConteudo] = useState(initialContent)
     const [tags, setTags] = useState<string[]>(initialTags ?? [])
     const [files, setFiles] = useState<File[]>([])
     const [innerOpen, setInnerOpen] = useState(false)
@@ -45,7 +50,7 @@ export function CreateNoteDialog({ subjectId, tagSuggestions, open, onOpenChange
     const [isSaving, setIsSaving] = useState(false)
 
     const resetForm = () => {
-        setConteudo("")
+        setConteudo(initialContent)
         setTags(initialTags ?? [])
         setFiles([])
     }
@@ -121,6 +126,23 @@ export function CreateNoteDialog({ subjectId, tagSuggestions, open, onOpenChange
             contentClassName="sm:max-w-xl"
         >
             <FieldGroup >
+                {subjectOptions && (
+                    <Field className="space-y-2">
+                        <Label htmlFor="note-subject">Matéria:</Label>
+                        <select
+                            id="note-subject"
+                            value={subjectId}
+                            onChange={(e) => onSubjectChange?.(e.target.value)}
+                            disabled={isSaving}
+                            className="h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/35"
+                        >
+                            {subjectOptions.map((subject) => (
+                                <option key={subject.id} value={subject.id}>{subject.title}</option>
+                            ))}
+                        </select>
+                    </Field>
+                )}
+
                 <Field className="space-y-2">
                     <Label htmlFor="title-input">Título:</Label>
                     <Input id="title-input" name="title" placeholder="Ex: Equivalência Lógica" defaultValue={initialTitle} required />

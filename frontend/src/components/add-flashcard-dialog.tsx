@@ -14,17 +14,19 @@ import toast from "react-hot-toast";
 const NEW_DECK = "__new__";
 
 /** Cria flashcards sem sair do assunto: escolhe um baralho (ou cria um com o nome da matéria) e salva frente e verso. */
-export function AddFlashcardDialog({ open, onOpenChange, subjectTitle, subjectColor, topicTitle }: {
+export function AddFlashcardDialog({ open, onOpenChange, subjectTitle, subjectColor, topicTitle, initialBack = "" }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     subjectTitle: string;
     subjectColor: string;
     topicTitle: string;
+    /** Verso já preenchido ao abrir (ex.: trecho selecionado em uma questão). */
+    initialBack?: string;
 }) {
     const [decks, setDecks] = useState<Deck[] | null>(null);
     const [deckId, setDeckId] = useState(NEW_DECK);
     const [front, setFront] = useState("");
-    const [back, setBack] = useState("");
+    const [back, setBack] = useState(initialBack);
     const [tags, setTags] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
     const [added, setAdded] = useState(0);

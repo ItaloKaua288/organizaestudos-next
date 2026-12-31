@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 import { DrawingLayer, type Stroke } from "./drawing-layer";
 import { SavedExamDialog } from "./saved-exam-dialog";
 import { SavedExams } from "./saved-exams";
+import { SelectionActions } from "./selection-actions";
 
 const STORAGE_KEY = "oe:marcador";
 const ANSWERS_KEY = "oe:marcador:answers";
@@ -372,7 +373,7 @@ export function MarcadorClient() {
             <div ref={listRef} className="mx-auto flex w-full max-w-3xl flex-col gap-4">
                 {findTopic(examTopicId) && <p className="text-sm text-muted-foreground">Assunto: {findTopic(examTopicId)}</p>}
                 {questions.map((q, index) => (
-                    <Card key={`${index}-${q.n}`}>
+                    <Card key={`${index}-${q.n}`} data-question={q.n}>
                         <CardContent>
                             <h2 className="font-heading text-base font-semibold">Questão {q.n}</h2>
                             <p className="mt-2 wrap-anywhere whitespace-pre-wrap">{q.enun}</p>
@@ -402,13 +403,27 @@ export function MarcadorClient() {
                                             >
                                                 <Scissors aria-hidden />
                                             </Button>
-                                            <button
-                                                type="button"
-                                                disabled={corrected}
+                                            {/* Não é <button>: o navegador não deixa selecionar o texto dentro de um. */}
+                                            <div
+                                                role="button"
+                                                tabIndex={corrected ? -1 : 0}
+                                                aria-disabled={corrected}
                                                 aria-pressed={chosen}
-                                                onClick={() => changeQuestion(index, { marcada: chosen ? "" : letter, cortadas: q.cortadas.filter((value) => value !== letter) })}
+                                                onClick={() => {
+                                                    // Selecionar o texto da alternativa não pode marcá-la.
+                                                    if (corrected || window.getSelection()?.toString().trim()) return;
+                                                    changeQuestion(index, { marcada: chosen ? "" : letter, cortadas: q.cortadas.filter((value) => value !== letter) });
+                                                }}
+                                                onKeyDown={(event) => {
+                                                    // Ctrl+Enter é o atalho de corrigir.
+                                                    if ((event.key !== "Enter" && event.key !== " ") || event.ctrlKey || event.metaKey) return;
+                                                    event.preventDefault();
+                                                    window.getSelection()?.removeAllRanges();
+                                                    event.currentTarget.click();
+                                                }}
                                                 className={cn(
-                                                    "flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2 py-1.5 text-left outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 enabled:hover:bg-foreground/5 disabled:cursor-default",
+                                                    "flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2 py-1.5 text-left outline-none transition-colors select-text focus-visible:ring-3 focus-visible:ring-ring/40",
+                                                    corrected ? "cursor-default" : "hover:bg-foreground/5",
                                                     chosen && "border-primary bg-primary/10",
                                                     isRight && "border-emerald-500 bg-emerald-500/15",
                                                     isWrong && "border-red-500 bg-red-500/15"
@@ -418,7 +433,7 @@ export function MarcadorClient() {
                                                     {letter}
                                                 </span>
                                                 <span className={cn("min-w-0 wrap-anywhere", struck && "line-through opacity-45")}>{alternative}</span>
-                                            </button>
+                                            </div>
                                         </li>
                                     );
                                 })}
@@ -462,6 +477,12 @@ export function MarcadorClient() {
                     )}
                 </div>
             </div>
+
+            <SelectionActions
+                listRef={listRef}
+                groups={groups ?? []}
+                topicId={examTopicId}
+            />
 
             <DrawingLayer key={round} listRef={listRef} initial={strokes} onChange={(next) => update({ strokes: next })} />
         </div>
