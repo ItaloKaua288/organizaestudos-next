@@ -13,7 +13,7 @@ import { EssaySkeleton } from "@/types/essaySkeleton";
 import { Repertoire } from "@/types/repertoire";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
-import { Plus } from "lucide-react";
+import { Award, CalendarDays, Check, CircleCheck, Clock, Focus, MessageSquare, NotebookPen, PanelRight, Pause, Plus, Rows3, Save, Timer, Trash2, TriangleAlert, Type, X } from "lucide-react";
 import { ERROR_PRESETS, MAX_ERRORS_PER_ESSAY, formatScore, parseScore, todayBR } from "./essay-utils";
 
 export const draftKey = (essay: Essay | null) => `essay-draft:${essay?.id ?? "new"}`;
@@ -37,6 +37,16 @@ export function EssayDialog(props: EssayDialogProps) {
         <Dialog open={props.open} onOpenChange={props.onOpenChange}>
             {props.open && <EssayForm {...props} />}
         </Dialog>
+    );
+}
+
+/** Barrinha de preenchimento (decorativa: o número já aparece ao lado). */
+function Meter({ value, max, over }: { value: number; max: number; over?: boolean }) {
+    const percent = max > 0 && Number.isFinite(value) ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
+    return (
+        <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-foreground/10">
+            <span className={cn("block h-full rounded-full transition-[width]", over ? "bg-red-500" : "bg-primary")} style={{ width: `${percent}%` }} />
+        </span>
     );
 }
 
@@ -190,14 +200,15 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
                 <DialogDescription className="sr-only">Escreva o texto e informe as notas.</DialogDescription>
                 <Input aria-label="Tema" value={theme} maxLength={200} placeholder="Tema da redação" className="min-w-48 flex-1 text-base font-medium" onChange={(event) => setTheme(event.target.value)} autoFocus />
                 <Button type="button" variant="outline" onClick={() => setRunning((v) => !v)}>
+                    {running ? <Pause className="size-4" aria-hidden /> : <Timer className="size-4" aria-hidden />}
                     {running ? "Pausar" : "Cronometrar"}
                     {seconds > 0 && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}
                 </Button>
-                <Button type="button" variant="outline" aria-pressed={showScratch} onClick={() => setShowScratch((v) => !v)}>{showScratch ? "Esconder apoio" : "Apoio à escrita"}</Button>
-                <Button type="button" variant="outline" aria-pressed={focus} onClick={() => setFocus((v) => !v)}>{focus ? "Mostrar painel" : "Modo foco"}</Button>
-                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>Fechar</Button>
-                {(!essay || essay.draft) && <Button type="button" variant="secondary" onClick={() => submit(true)} disabled={isBusy}>Salvar rascunho</Button>}
-                <Button type="button" onClick={() => submit()} disabled={isBusy}>{essay && !essay.draft ? "Salvar alterações" : "Registrar redação"}</Button>
+                <Button type="button" variant="outline" aria-pressed={showScratch} onClick={() => setShowScratch((v) => !v)}><NotebookPen className="size-4" aria-hidden />{showScratch ? "Esconder apoio" : "Apoio à escrita"}</Button>
+                <Button type="button" variant="outline" aria-pressed={focus} onClick={() => setFocus((v) => !v)}>{focus ? <PanelRight className="size-4" aria-hidden /> : <Focus className="size-4" aria-hidden />}{focus ? "Mostrar painel" : "Modo foco"}</Button>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}><X className="size-4" aria-hidden />Fechar</Button>
+                {(!essay || essay.draft) && <Button type="button" variant="secondary" onClick={() => submit(true)} disabled={isBusy}><Save className="size-4" aria-hidden />Salvar rascunho</Button>}
+                <Button type="button" onClick={() => submit()} disabled={isBusy}><Check className="size-4" aria-hidden />{essay && !essay.draft ? "Salvar alterações" : "Registrar redação"}</Button>
             </DialogHeader>
 
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
@@ -211,23 +222,24 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
                 <aside className={cn("flex shrink-0 flex-col gap-4 p-4 lg:w-96 lg:overflow-y-auto lg:border-l", focus && "hidden")}>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
                     <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="essay-date">Data</Label>
+                        <Label htmlFor="essay-date"><CalendarDays className="size-4 text-primary" aria-hidden />Data</Label>
                         <Input id="essay-date" type="date" value={writtenAt} max={todayBR()} onChange={(event) => setWrittenAt(event.target.value)} />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="essay-duration">Tempo gasto (min)</Label>
+                        <Label htmlFor="essay-duration"><Clock className="size-4 text-primary" aria-hidden />Tempo gasto (min)</Label>
                         <Input id="essay-duration" inputMode="numeric" value={duration} placeholder="Opcional" onChange={(event) => setDuration(event.target.value)} />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="essay-lines">Linhas escritas</Label>
+                        <Label htmlFor="essay-lines"><Rows3 className="size-4 text-primary" aria-hidden />Linhas escritas</Label>
                         <Input id="essay-lines" inputMode="numeric" value={lines} placeholder={autoLines ? `≈ ${autoLines}` : "Opcional"} onChange={(event) => setLines(event.target.value)} />
                     </div>
                 </div>
 
                 <fieldset className="flex min-w-0 flex-col gap-2 rounded-xl border p-3">
-                    <legend className="px-1 text-sm font-medium">Nota por critério</legend>
+                    <legend className="px-1 text-sm font-medium"><Award className="mr-1.5 inline size-4 align-text-bottom text-primary" aria-hidden />Nota por critério</legend>
                     {definition.map((criterion, index) => (
-                        <div key={criterion.name} className="flex items-center justify-between gap-3">
+                        <div key={criterion.name} className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-3">
                             <Label htmlFor={`essay-score-${index}`} className="min-w-0 flex-1 font-normal leading-snug">{criterion.name}</Label>
                             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <Input
@@ -239,6 +251,8 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
                                 />
                                 <span className="w-14 tabular-nums">/ {formatScore(criterion.max)}</span>
                             </div>
+                        </div>
+                        <Meter value={parsedScores[index]} max={criterion.max} />
                         </div>
                     ))}
                     <p className="mt-1 flex items-center justify-between border-t pt-2 text-sm">
@@ -252,7 +266,7 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
 
                 <fieldset className="flex min-w-0 flex-col gap-2">
                     <legend className="mb-1 text-sm font-medium">
-                        Erros observados <span className="font-normal text-muted-foreground">(opcional · {errors.length}/{MAX_ERRORS_PER_ESSAY})</span>
+                        <TriangleAlert className="mr-1.5 inline size-4 align-text-bottom text-amber-500" aria-hidden />Erros observados <span className="font-normal text-muted-foreground">(opcional · {errors.length}/{MAX_ERRORS_PER_ESSAY})</span>
                     </legend>
                     <div className="flex flex-wrap gap-1.5">
                         {errorOptions.map((name) => (
@@ -266,6 +280,7 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
                                     hasError(name) ? "bg-red-500/20 text-red-700 dark:text-red-300" : "bg-foreground/6 text-muted-foreground hover:bg-foreground/12 hover:text-foreground"
                                 )}
                             >
+                                {hasError(name) && <Check className="mr-1 inline size-3 align-[-2px]" aria-hidden />}
                                 {name}
                             </button>
                         ))}
@@ -291,17 +306,20 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
                 </fieldset>
 
                 <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="essay-notes">Observações do corretor (opcional)</Label>
+                    <Label htmlFor="essay-notes"><MessageSquare className="size-4 text-primary" aria-hidden />Observações do corretor (opcional)</Label>
                     <Textarea id="essay-notes" value={notes} maxLength={10000} rows={6} placeholder="Feedback, pontos a melhorar, erros marcados…" onChange={(event) => setNotes(event.target.value)} />
                 </div>
 
-                    <Button type="button" variant="ghost" onClick={discard}>Descartar rascunho</Button>
+                    <Button type="button" variant="ghost" onClick={discard}><Trash2 className="size-4" aria-hidden />Descartar rascunho</Button>
                 </aside>
             </div>
 
             <p className="flex flex-wrap justify-between gap-2 border-t px-4 py-2 text-xs tabular-nums text-muted-foreground">
-                <span>{wordCount} palavras, cerca de {autoLines} de {limit} linhas</span>
-                <span className={cn(text.length > 20000 && "text-red-500")}>{text.length > 20000 ? "Texto acima de 20.000 caracteres" : "Rascunho salvo automaticamente neste navegador"}</span>
+                <span className="flex items-center gap-2">
+                    <Type className="size-3.5" aria-hidden />{wordCount} palavras, cerca de {autoLines} de {limit} linhas
+                    <span className="w-24"><Meter value={autoLines} max={limit} over={autoLines > limit} /></span>
+                </span>
+                <span className={cn(text.length > 20000 && "text-red-500")}><CircleCheck className="mr-1.5 inline size-3.5 align-text-bottom" aria-hidden />{text.length > 20000 ? "Texto acima de 20.000 caracteres" : "Rascunho salvo automaticamente neste navegador"}</span>
             </p>
         </DialogContent>
     );

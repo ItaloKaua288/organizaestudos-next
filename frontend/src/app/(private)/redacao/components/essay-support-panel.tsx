@@ -5,13 +5,13 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { EssaySkeleton } from "@/types/essaySkeleton";
 import { Repertoire } from "@/types/repertoire";
-import { ChevronRight, Copy, NotebookPen, Star } from "lucide-react";
+import { BookMarked, ChevronRight, Copy, NotebookPen, Star, StickyNote, Workflow } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { TYPE_META } from "./repertoire-utils";
 
 const MAX_SCRATCH = 10000;
-const TABS = [["notes", "Anotações"], ["repertoires", "Repertórios"], ["skeletons", "Esqueletos"]] as const;
+const TABS = [["notes", "Anotações", StickyNote], ["repertoires", "Repertórios", BookMarked], ["skeletons", "Esqueletos", Workflow]] as const;
 
 const repertoireText = (item: Repertoire) => [item.content || item.title, item.source && `(${item.source})`].filter(Boolean).join(" ");
 const skeletonText = (item: EssaySkeleton) =>
@@ -77,9 +77,10 @@ export function EssaySupportPanel({ scratch, onScratch, repertoires, skeletons }
     return (
         <section aria-label="Apoio à escrita" className="order-first flex h-96 shrink-0 flex-col gap-2 border-b p-3 lg:order-none lg:h-auto lg:w-80 lg:border-b-0 lg:border-l">
             <div role="tablist" aria-label="Apoio à escrita" className="flex gap-1 rounded-xl border bg-foreground/4 p-1 text-xs">
-                {TABS.map(([key, label]) => (
+                {TABS.map(([key, label, TabIcon]) => (
                     <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setQuery(""); }}
-                        className={cn("flex-1 rounded-lg px-2 py-1.5 transition-colors", tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground")}>
+                        className={cn("flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 transition-colors", tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground")}>
+                        <TabIcon className="size-4" aria-hidden />
                         {label}
                     </button>
                 ))}
@@ -118,14 +119,15 @@ export function EssaySupportPanel({ scratch, onScratch, repertoires, skeletons }
                                 <li key={item.id} className="shrink-0 rounded-xl bg-foreground/5 p-2">
                                     <details className="group">
                                         <summary className="flex cursor-pointer list-none items-start gap-2 rounded-lg p-1">
-                                            <ChevronRight className="mt-0.5 size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+                                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary"><Icon className="size-4" aria-hidden /></span>
                                             <span className="min-w-0 flex-1">
                                                 <span className="block text-sm font-medium leading-snug">{item.title}</span>
                                                 <span className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                                                    <Icon className="size-3 shrink-0" aria-hidden /> <span className="truncate">{[TYPE_META[item.type].label, item.source].filter(Boolean).join(" · ")}</span>
+                                                    <span className="truncate">{[TYPE_META[item.type].label, item.source].filter(Boolean).join(" · ")}</span>
                                                 </span>
                                             </span>
                                             {item.favorite && <Star className="size-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label="Favorito" />}
+                                            <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
                                         </summary>
                                         <div className="flex flex-col gap-2 px-1 pt-2 text-sm">
                                             {item.content && <p className="whitespace-pre-wrap border-l-2 border-primary/40 pl-2">{item.content}</p>}
@@ -141,19 +143,23 @@ export function EssaySupportPanel({ scratch, onScratch, repertoires, skeletons }
                             <li key={item.id} className="shrink-0 rounded-xl bg-foreground/5 p-2">
                                 <details className="group">
                                     <summary className="flex cursor-pointer list-none items-start gap-2 rounded-lg p-1">
-                                        <ChevronRight className="mt-0.5 size-4 shrink-0 transition-transform group-open:rotate-90" aria-hidden />
+                                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary"><Workflow className="size-4" aria-hidden /></span>
                                         <span className="min-w-0 flex-1">
                                             <span className="block text-sm font-medium leading-snug">{item.name}</span>
                                             {item.description && <span className="mt-0.5 block text-xs text-muted-foreground">{item.description}</span>}
                                         </span>
                                         {item.favorite && <Star className="size-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label="Favorito" />}
+                                        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
                                     </summary>
                                     <div className="flex flex-col gap-2 px-1 pt-2">
                                         <ol className="flex flex-col gap-2">
                                             {item.sections.map((section, index) => (
-                                                <li key={index} className="text-sm">
-                                                    <p className="font-semibold">{index + 1}. {section.title}</p>
-                                                    {section.content && <p className="mt-0.5 whitespace-pre-wrap text-muted-foreground">{section.content}</p>}
+                                                <li key={index} className="flex gap-2 text-sm">
+                                                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-medium text-primary">{index + 1}</span>
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="font-semibold">{section.title}</p>
+                                                        {section.content && <p className="mt-0.5 whitespace-pre-wrap text-muted-foreground">{section.content}</p>}
+                                                    </div>
                                                 </li>
                                             ))}
                                         </ol>

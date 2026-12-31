@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Essay, EssayCriterionDefinition, EssayInput, EssaysState } from "@/types/essay";
 import { EssaySkeleton } from "@/types/essaySkeleton";
 import { Repertoire } from "@/types/repertoire";
-import { ChevronRight, Clock, FileText, ListChecks, PenLine, Pencil, Plus, Rows3, Settings2, Trash2 } from "lucide-react";
+import { BookMarked, ChevronRight, Clock, TrendingUp, TriangleAlert, Workflow, FileText, ListChecks, PenLine, Pencil, Plus, Rows3, Settings2, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
@@ -296,7 +296,7 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
     return (
         <div className="flex flex-col gap-4">
             <div role="tablist" aria-label="Seções da redação" className="flex gap-1 self-start overflow-x-auto rounded-xl border border-border bg-foreground/4 p-1 text-sm max-w-full">
-                {([["redacoes", "Redações"], ["evolucao", "Evolução"], ["erros", "Erros"], ["repertorio", "Repertório"], ["esqueleto", "Esqueleto"]] as const).map(([key, label]) => (
+                {([["redacoes", "Redações", FileText], ["evolucao", "Evolução", TrendingUp], ["erros", "Erros", TriangleAlert], ["repertorio", "Repertório", BookMarked], ["esqueleto", "Esqueleto", Workflow]] as const).map(([key, label, TabIcon]) => (
                     <button
                         key={key}
                         type="button"
@@ -304,10 +304,11 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
                         aria-selected={tab === key}
                         onClick={() => setTab(key)}
                         className={cn(
-                            "shrink-0 cursor-pointer rounded-lg px-4 py-1.5 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
+                            "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
                             tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground"
                         )}
                     >
+                        <TabIcon className="size-4" aria-hidden />
                         {label}
                     </button>
                 ))}
