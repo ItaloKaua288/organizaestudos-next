@@ -27,6 +27,8 @@ export interface Essay {
     notes: string;
     /** Rascunho sem nota. */
     draft?: boolean;
+    /** Anotações livres; não entram no texto nem no PDF. */
+    scratch?: string;
 }
 
 export interface EssaysState {
@@ -49,4 +51,6 @@ export interface EssayInput {
     notes: string;
     /** Rascunho sem nota. */
     draft?: boolean;
+    /** Anotações livres; não entram no texto nem no PDF. */
+    scratch?: string;
 }

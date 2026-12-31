@@ -223,6 +223,7 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
         text: essay.text,
         textHtml: essay.textHtml,
         draft: essay.draft,
+        scratch: essay.scratch,
         notes: essay.notes,
     });
 

@@ -58,6 +58,8 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
     const [seconds, setSeconds] = useState(0);
     const [focus, setFocus] = useState(false);
     const [version, setVersion] = useState(0);
+    const [scratch, setScratch] = useState(essay?.scratch ?? "");
+    const [showScratch, setShowScratch] = useState(!!essay?.scratch);
     const [notes, setNotes] = useState(essay?.notes ?? "");
     const [errors, setErrors] = useState<string[]>(essay?.errors ?? []);
     const [customError, setCustomError] = useState("");
@@ -66,7 +68,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
     const key = draftKey(essay);
     const [ready, setReady] = useState(false);
     const dirty = useRef(false);
-    const fields = { theme, writtenAt, duration, lines, scores, text, textHtml, notes, errors };
+    const fields = { theme, writtenAt, duration, lines, scores, text, textHtml, notes, errors, scratch };
     const snapshot = JSON.stringify(fields);
     const initial = useRef(snapshot);
 
@@ -78,6 +80,8 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                 setTheme(d.theme); setWrittenAt(d.writtenAt); setDuration(d.duration); setLines(d.lines);
                 if (d.scores.length === definition.length) setScores(d.scores);
                 setText(d.text); setTextHtml(d.textHtml); setNotes(d.notes); setErrors(d.errors);
+                setScratch(d.scratch ?? essay?.scratch ?? "");
+                if (d.scratch) setShowScratch(true);
                 setVersion((v) => v + 1);
                 dirty.current = true;
                 toast.success("Rascunho recuperado.", { id: key });
@@ -169,6 +173,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
             errors,
             text,
             textHtml,
+            scratch,
             notes: notes.trim(),
         });
     };
@@ -183,6 +188,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                     {running ? "Pausar" : "Cronometrar"}
                     {seconds > 0 && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}
                 </Button>
+                <Button type="button" variant="outline" aria-pressed={showScratch} onClick={() => setShowScratch((v) => !v)}>{showScratch ? "Esconder anotações" : "Anotações"}</Button>
                 <Button type="button" variant="outline" aria-pressed={focus} onClick={() => setFocus((v) => !v)}>{focus ? "Mostrar painel" : "Modo foco"}</Button>
                 <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>Fechar</Button>
                 {(!essay || essay.draft) && <Button type="button" variant="secondary" onClick={() => submit(true)} disabled={isBusy}>Salvar rascunho</Button>}
@@ -193,6 +199,14 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                 <main className="shrink-0 bg-foreground/5 p-3 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto">
                     {ready && <EssayEditor key={version} title={theme} html={textHtml} onLines={setAutoLines} limit={limit} onLimit={changeLimit} onChange={(html, plain) => { setTextHtml(html); setText(plain); }} />}
                 </main>
+                {showScratch && (
+                    <section className="order-first flex h-64 shrink-0 flex-col gap-2 border-b p-3 lg:order-none lg:h-auto lg:w-80 lg:border-b-0 lg:border-l">
+                        <Label htmlFor="essay-scratch">Anotações e ideias</Label>
+                        <textarea id="essay-scratch" lang="pt-BR" value={scratch} maxLength={10000} onChange={(event) => setScratch(event.target.value)}
+                            placeholder="Tese, argumentos, repertório, trechos soltos…"
+                            className="min-h-0 flex-1 resize-none rounded-sm bg-white p-4 text-sm leading-relaxed text-slate-900 shadow-lg outline-none placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-ring" />
+                    </section>
+                )}
                 <aside className={cn("flex shrink-0 flex-col gap-4 p-4 lg:w-96 lg:overflow-y-auto lg:border-l", focus && "hidden")}>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
                     <div className="flex flex-col gap-1.5">

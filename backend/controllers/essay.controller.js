@@ -38,6 +38,7 @@ const present = (essay) => ({
     text: essay.text ?? "",
     textHtml: essay.textHtml ?? "",
     draft: essay.draft === true,
+    scratch: essay.scratch ?? "",
     notes: essay.notes ?? "",
 });
 
@@ -126,6 +127,8 @@ function parseEssayBody(body) {
     if (text.length > 20000) return { error: "O texto não pode exceder 20.000 caracteres." };
     const textHtml = typeof body?.textHtml === "string" ? body.textHtml : "";
     if (textHtml.length > 60000) return { error: "O texto formatado é grande demais." };
+    const scratch = typeof body?.scratch === "string" ? body.scratch : "";
+    if (scratch.length > 10000) return { error: "As anotações não podem exceder 10.000 caracteres." };
     const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
     if (notes.length > 10000) return { error: "As observações não podem exceder 10.000 caracteres." };
 
@@ -144,6 +147,7 @@ function parseEssayBody(body) {
             maxScore: round(criteria.reduce((sum, c) => sum + c.max, 0)),
             text,
             textHtml,
+            scratch,
             draft: body?.draft === true,
             notes,
         },

@@ -37,6 +37,7 @@ const essaySchema = new mongoose.Schema({
     textHtml: { type: String, default: "", maxlength: [60000, "O texto formatado é grande demais"] },
     // Rascunho: ainda sem nota, fica fora das estatísticas.
     draft: { type: Boolean, default: false },
+    scratch: { type: String, default: "", maxlength: [10000, "As anotações não podem exceder 10.000 caracteres"] },
     notes: { type: String, default: "", trim: true, maxlength: [10000, "As observações não podem exceder 10.000 caracteres"] }
 }, { timestamps: true });
 
