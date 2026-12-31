@@ -75,7 +75,7 @@ export function EssaySupportPanel({ scratch, onScratch, repertoires, skeletons }
     const shown = tab === "repertoires" ? shownRepertoires.length : shownSkeletons.length;
 
     return (
-        <section aria-label="Apoio à escrita" className="order-first flex h-96 shrink-0 flex-col gap-2 border-b p-3 lg:order-none lg:h-auto lg:w-80 lg:border-b-0 lg:border-l">
+        <section aria-label="Apoio à escrita" className="flex h-96 flex-col gap-2 p-3 lg:h-auto lg:min-h-0 lg:flex-1">
             <div role="tablist" aria-label="Apoio à escrita" className="flex gap-1 rounded-xl border bg-foreground/4 p-1 text-xs">
                 {TABS.map(([key, label, TabIcon]) => (
                     <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setQuery(""); }}

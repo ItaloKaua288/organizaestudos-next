@@ -9,6 +9,7 @@ import { Essay, EssayCriterionDefinition, EssayInput } from "@/types/essay";
 import { useEffect, useRef, useState } from "react";
 import { EssayEditor, textToHtml } from "./essay-editor";
 import { EssaySupportPanel } from "./essay-support-panel";
+import { ResizablePanel } from "./resizable-panel";
 import { EssaySkeleton } from "@/types/essaySkeleton";
 import { Repertoire } from "@/types/repertoire";
 import toast from "react-hot-toast";
@@ -218,8 +219,11 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
                         {ready && <EssayEditor key={version} title={theme} html={textHtml} onLines={setAutoLines} limit={limit} onLimit={changeLimit} onChange={(html, plain) => { setTextHtml(html); setText(plain); }} />}
                     </div>
                 </main>
-                {showScratch && <EssaySupportPanel scratch={scratch} onScratch={setScratch} repertoires={repertoires} skeletons={skeletons} />}
-                <aside className={cn("flex shrink-0 flex-col gap-4 p-4 lg:w-96 lg:overflow-y-auto lg:border-l", focus && "hidden")}>
+                <ResizablePanel label="Apoio" open={showScratch} defaultWidth={320} className="order-first lg:order-none">
+                    <EssaySupportPanel scratch={scratch} onScratch={setScratch} repertoires={repertoires} skeletons={skeletons} />
+                </ResizablePanel>
+                <ResizablePanel label="Notas" open={!focus} defaultWidth={384}>
+                <aside className="flex flex-col gap-4 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="essay-date"><CalendarDays className="size-4 text-primary" aria-hidden />Data</Label>
@@ -312,6 +316,7 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
 
                     <Button type="button" variant="ghost" onClick={discard}><Trash2 className="size-4" aria-hidden />Descartar rascunho</Button>
                 </aside>
+                </ResizablePanel>
             </div>
 
             <p className="flex flex-wrap justify-between gap-2 border-t px-4 py-2 text-xs tabular-nums text-muted-foreground">
