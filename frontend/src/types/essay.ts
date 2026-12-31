@@ -22,7 +22,11 @@ export interface Essay {
     /** Erros observados nesta redação. */
     errors: string[];
     text: string;
+    /** Texto com formatação (HTML do editor). */
+    textHtml: string;
     notes: string;
+    /** Rascunho sem nota. */
+    draft?: boolean;
 }
 
 export interface EssaysState {
@@ -40,5 +44,9 @@ export interface EssayInput {
     criteria: EssayCriterionScore[];
     errors: string[];
     text: string;
+    /** Texto com formatação (HTML do editor). */
+    textHtml: string;
     notes: string;
+    /** Rascunho sem nota. */
+    draft?: boolean;
 }

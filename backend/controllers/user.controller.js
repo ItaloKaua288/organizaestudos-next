@@ -220,7 +220,7 @@ export const getAllUsersAdmin = async (req, res) => {
             ]),
             Flashcard.aggregate([{ $group: { _id: "$user_id", count: { $sum: 1 } } }]),
             Deck.aggregate([{ $group: { _id: "$user_id", count: { $sum: 1 } } }]),
-            Essay.aggregate([{ $group: { _id: "$user_id", count: { $sum: 1 }, lastAt: { $max: "$writtenAt" } } }]),
+            Essay.aggregate([{ $match: { draft: { $ne: true } } }, { $group: { _id: "$user_id", count: { $sum: 1 }, lastAt: { $max: "$writtenAt" } } }]),
             WrongQuestion.aggregate([
                 {
                     $group: {

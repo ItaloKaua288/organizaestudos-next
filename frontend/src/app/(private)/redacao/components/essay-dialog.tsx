@@ -1,16 +1,19 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Essay, EssayCriterionDefinition, EssayInput } from "@/types/essay";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EssayEditor, textToHtml } from "./essay-editor";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { Plus } from "lucide-react";
 import { ERROR_PRESETS, MAX_ERRORS_PER_ESSAY, formatScore, parseScore, todayBR } from "./essay-utils";
+
+export const draftKey = (essay: Essay | null) => `essay-draft:${essay?.id ?? "new"}`;
 
 type EssayDialogProps = {
     open: boolean;
@@ -39,11 +42,76 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
     const [writtenAt, setWrittenAt] = useState(essay?.writtenAt ?? todayBR());
     const [duration, setDuration] = useState(essay?.durationMinutes != null ? String(essay.durationMinutes) : "");
     const [lines, setLines] = useState(essay?.lines != null ? String(essay.lines) : "");
-    const [scores, setScores] = useState<string[]>(() => definition.map((_, i) => (essay ? formatScore(essay.criteria[i].score) : "")));
+    const [scores, setScores] = useState<string[]>(() => definition.map((_, i) => (essay && !(essay.draft && essay.criteria[i].score === 0) ? formatScore(essay.criteria[i].score) : "")));
     const [text, setText] = useState(essay?.text ?? "");
+    const [textHtml, setTextHtml] = useState(essay?.textHtml || (essay?.text ? textToHtml(essay.text) : ""));
+    const [autoLines, setAutoLines] = useState(0);
+    // Preferência guardada neste navegador.
+    const [limit, setLimit] = useState(() => {
+        try { return Number(localStorage.getItem("essay-line-limit")) || 30; } catch { return 30; }
+    });
+    const changeLimit = (value: number) => {
+        setLimit(value);
+        try { localStorage.setItem("essay-line-limit", String(value)); } catch {}
+    };
+    const [running, setRunning] = useState(false);
+    const [seconds, setSeconds] = useState(0);
+    const [focus, setFocus] = useState(false);
+    const [version, setVersion] = useState(0);
     const [notes, setNotes] = useState(essay?.notes ?? "");
     const [errors, setErrors] = useState<string[]>(essay?.errors ?? []);
     const [customError, setCustomError] = useState("");
+
+    // Rascunho automático neste navegador; é apagado quando a redação é salva.
+    const key = draftKey(essay);
+    const [ready, setReady] = useState(false);
+    const dirty = useRef(false);
+    const fields = { theme, writtenAt, duration, lines, scores, text, textHtml, notes, errors };
+    const snapshot = JSON.stringify(fields);
+    const initial = useRef(snapshot);
+
+    /* eslint-disable react-hooks/set-state-in-effect -- lê o localStorage só após montar */
+    useEffect(() => {
+        try {
+            const d = JSON.parse(localStorage.getItem(key) ?? "null") as typeof fields | null;
+            if (d) {
+                setTheme(d.theme); setWrittenAt(d.writtenAt); setDuration(d.duration); setLines(d.lines);
+                if (d.scores.length === definition.length) setScores(d.scores);
+                setText(d.text); setTextHtml(d.textHtml); setNotes(d.notes); setErrors(d.errors);
+                setVersion((v) => v + 1);
+                dirty.current = true;
+                toast.success("Rascunho recuperado.", { id: key });
+            }
+        } catch {}
+        setReady(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (!ready || (!dirty.current && snapshot === initial.current)) return;
+        dirty.current = true;
+        try { localStorage.setItem(key, snapshot); } catch {}
+    }, [ready, key, snapshot]);
+
+    /* eslint-enable react-hooks/set-state-in-effect */
+
+    // Cronômetro: soma um minuto ao tempo gasto a cada 60 s ligado.
+    useEffect(() => {
+        if (!running) return;
+        let elapsed = seconds;
+        const id = setInterval(() => {
+            setSeconds(++elapsed);
+            if (elapsed % 60 === 0) setDuration((v) => String((Number(v) || 0) + 1));
+        }, 1000);
+        return () => clearInterval(id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [running]);
+
+    const discard = () => {
+        try { localStorage.removeItem(key); } catch {}
+        dirty.current = false;
+        onOpenChange(false);
+    };
 
     const parsedScores = scores.map(parseScore);
     const maxTotal = definition.reduce((sum, c) => sum + c.max, 0);
@@ -66,11 +134,11 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
     // Presets primeiro; erros próprios (criados antes) aparecem depois.
     const errorOptions = [...ERROR_PRESETS, ...errors.filter((item) => !ERROR_PRESETS.some((preset) => preset.toLowerCase() === item.toLowerCase()))];
 
-    const submit = () => {
+    const submit = (draft = false) => {
         if (!theme.trim()) return toast.error("Informe o tema da redação.");
         if (!writtenAt) return toast.error("Informe a data.");
 
-        for (let i = 0; i < definition.length; i++) {
+        for (let i = 0; !draft && i < definition.length; i++) {
             const value = parsedScores[i];
             if (!Number.isFinite(value) || value < 0 || value > definition[i].max) {
                 return toast.error(`A nota de "${definition[i].name}" deve ser de 0 a ${formatScore(definition[i].max)}.`);
@@ -88,7 +156,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
         };
         const durationMinutes = toInt(duration, "O tempo gasto", 600);
         if (durationMinutes === undefined) return;
-        const lineCount = toInt(lines, "O número de linhas", 500);
+        const lineCount = toInt(lines || (autoLines ? String(autoLines) : ""), "O número de linhas", 500);
         if (lineCount === undefined) return;
 
         onSubmit({
@@ -96,27 +164,37 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
             writtenAt,
             durationMinutes,
             lines: lineCount,
-            criteria: definition.map((c, i) => ({ name: c.name, max: c.max, score: parsedScores[i] })),
+            criteria: definition.map((c, i) => ({ name: c.name, max: c.max, score: parsedScores[i] >= 0 && parsedScores[i] <= c.max ? parsedScores[i] : 0 })),
+            draft,
             errors,
             text,
+            textHtml,
             notes: notes.trim(),
         });
     };
 
     return (
-        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-xl">
-            <DialogHeader>
-                <DialogTitle>{essay ? "Editar redação" : "Nova redação"}</DialogTitle>
-                <DialogDescription>Informe o tema e a nota que você tirou em cada critério.</DialogDescription>
+        <DialogContent showCloseButton={false} className="top-0 left-0 flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 sm:max-w-full">
+            <DialogHeader className="flex-row flex-wrap items-center gap-2 border-b p-3">
+                <DialogTitle className="sr-only">{essay ? "Editar redação" : "Nova redação"}</DialogTitle>
+                <DialogDescription className="sr-only">Escreva o texto e informe as notas.</DialogDescription>
+                <Input aria-label="Tema" value={theme} maxLength={200} placeholder="Tema da redação" className="min-w-48 flex-1 text-base font-medium" onChange={(event) => setTheme(event.target.value)} autoFocus />
+                <Button type="button" variant="outline" onClick={() => setRunning((v) => !v)}>
+                    {running ? "Pausar" : "Cronometrar"}
+                    {seconds > 0 && <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>}
+                </Button>
+                <Button type="button" variant="outline" aria-pressed={focus} onClick={() => setFocus((v) => !v)}>{focus ? "Mostrar painel" : "Modo foco"}</Button>
+                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>Fechar</Button>
+                {(!essay || essay.draft) && <Button type="button" variant="secondary" onClick={() => submit(true)} disabled={isBusy}>Salvar rascunho</Button>}
+                <Button type="button" onClick={() => submit()} disabled={isBusy}>{essay && !essay.draft ? "Salvar alterações" : "Registrar redação"}</Button>
             </DialogHeader>
 
-            <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="essay-theme">Tema</Label>
-                    <Input id="essay-theme" value={theme} maxLength={200} placeholder="Ex.: Desafios da segurança pública no Brasil" onChange={(event) => setTheme(event.target.value)} autoFocus />
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+                <main className="shrink-0 bg-foreground/5 p-3 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto">
+                    {ready && <EssayEditor key={version} title={theme} html={textHtml} onLines={setAutoLines} limit={limit} onLimit={changeLimit} onChange={(html, plain) => { setTextHtml(html); setText(plain); }} />}
+                </main>
+                <aside className={cn("flex shrink-0 flex-col gap-4 p-4 lg:w-96 lg:overflow-y-auto lg:border-l", focus && "hidden")}>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="essay-date">Data</Label>
                         <Input id="essay-date" type="date" value={writtenAt} max={todayBR()} onChange={(event) => setWrittenAt(event.target.value)} />
@@ -127,7 +205,7 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                     </div>
                     <div className="flex flex-col gap-1.5">
                         <Label htmlFor="essay-lines">Linhas escritas</Label>
-                        <Input id="essay-lines" inputMode="numeric" value={lines} placeholder="Opcional" onChange={(event) => setLines(event.target.value)} />
+                        <Input id="essay-lines" inputMode="numeric" value={lines} placeholder={autoLines ? `≈ ${autoLines}` : "Opcional"} onChange={(event) => setLines(event.target.value)} />
                     </div>
                 </div>
 
@@ -202,19 +280,14 @@ function EssayForm({ onOpenChange, essay, criteria, isBusy, onSubmit }: EssayDia
                     <Textarea id="essay-notes" value={notes} maxLength={10000} rows={6} placeholder="Feedback, pontos a melhorar, erros marcados…" onChange={(event) => setNotes(event.target.value)} />
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                        <Label htmlFor="essay-text">Texto da redação (opcional)</Label>
-                        <span className="text-xs tabular-nums text-muted-foreground">{wordCount} {wordCount === 1 ? "palavra" : "palavras"}</span>
-                    </div>
-                    <Textarea id="essay-text" value={text} maxLength={20000} rows={8} placeholder="Cole aqui o texto para consultar depois." onChange={(event) => setText(event.target.value)} />
-                </div>
+                    <Button type="button" variant="ghost" onClick={discard}>Descartar rascunho</Button>
+                </aside>
             </div>
 
-            <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isBusy}>Cancelar</Button>
-                <Button type="button" onClick={submit} disabled={isBusy}>{essay ? "Salvar alterações" : "Registrar redação"}</Button>
-            </DialogFooter>
+            <p className="flex flex-wrap justify-between gap-2 border-t px-4 py-2 text-xs tabular-nums text-muted-foreground">
+                <span>{wordCount} palavras, cerca de {autoLines} de {limit} linhas</span>
+                <span className={cn(text.length > 20000 && "text-red-500")}>{text.length > 20000 ? "Texto acima de 20.000 caracteres" : "Rascunho salvo automaticamente neste navegador"}</span>
+            </p>
         </DialogContent>
     );
 }

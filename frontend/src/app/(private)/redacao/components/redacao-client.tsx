@@ -15,7 +15,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { CriteriaDialog } from "./criteria-dialog";
-import { EssayDialog } from "./essay-dialog";
+import { EssayDialog, draftKey } from "./essay-dialog";
+import { EssayEditor, textToHtml } from "./essay-editor";
 import { EssayErrors } from "./essay-errors";
 import { EssayEvolution } from "./essay-evolution";
 import { EssayRepertorio } from "./essay-repertorio";
@@ -161,7 +162,7 @@ function EssayDetail({ essay, onClose, onEdit, onDelete, disabled }: { essay: Es
                             {current.text.trim() !== "" && (
                                 <section>
                                     <h4 className="mb-2 text-sm font-medium">Texto</h4>
-                                    <p className="whitespace-pre-wrap rounded-xl bg-foreground/5 p-3 text-sm leading-relaxed">{current.text}</p>
+                                    <EssayEditor key={current.id + current.textHtml + current.text} title={current.theme} html={current.textHtml || textToHtml(current.text)} />
                                 </section>
                             )}
                         </div>
@@ -183,7 +184,9 @@ function EssayDetail({ essay, onClose, onEdit, onDelete, disabled }: { essay: Es
 
 export function RedacaoClient({ state, repertoires, skeletons }: { state: EssaysState; repertoires: Repertoire[]; skeletons: EssaySkeleton[] }) {
     const router = useRouter();
-    const { essays, criteria, isDefaultCriteria } = state;
+    const { criteria, isDefaultCriteria } = state;
+    const essays = useMemo(() => state.essays.filter((essay) => !essay.draft), [state.essays]);
+    const drafts = state.essays.filter((essay) => essay.draft);
 
     const [editing, setEditing] = useState<Essay | null>(null);
     const [viewing, setViewing] = useState<Essay | null>(null);
@@ -218,6 +221,8 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
         criteria: essay.criteria,
         errors: essay.errors,
         text: essay.text,
+        textHtml: essay.textHtml,
+        draft: essay.draft,
         notes: essay.notes,
     });
 
@@ -231,6 +236,7 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
             if (result.success) {
                 toast.success(result.message, { id });
                 setEssayDialogOpen(false);
+                localStorage.removeItem(draftKey(editing));
                 router.refresh();
             } else {
                 toastError(describeFailure("Não foi possível salvar a redação", result.message), { id });
@@ -324,6 +330,20 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
                 </div>
             )}
 
+            {tab !== "repertorio" && tab !== "esqueleto" && drafts.length > 0 && (
+                <section className="flex flex-col gap-2 rounded-2xl border border-dashed p-3">
+                    <h2 className="text-sm font-medium">Rascunhos</h2>
+                    <ul className="flex flex-col gap-1">
+                        {drafts.map((draft) => (
+                            <li key={draft.id} className="flex items-center gap-2">
+                                <span className="min-w-0 flex-1 truncate text-sm">{draft.theme}</span>
+                                <Button size="sm" variant="outline" disabled={isBusy} onClick={() => openEdit(draft)}>Continuar escrevendo</Button>
+                                <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => void handleDelete(draft)}>Excluir</Button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
             {tab === "repertorio" && <EssayRepertorio repertoires={repertoires} />}
             {tab === "esqueleto" && <EssayEsqueleto skeletons={skeletons} />}
 

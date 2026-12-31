@@ -36,6 +36,8 @@ const present = (essay) => ({
     maxScore: essay.maxScore,
     percent: essay.maxScore > 0 ? round((essay.totalScore / essay.maxScore) * 100) : 0,
     text: essay.text ?? "",
+    textHtml: essay.textHtml ?? "",
+    draft: essay.draft === true,
     notes: essay.notes ?? "",
 });
 
@@ -122,6 +124,8 @@ function parseEssayBody(body) {
 
     const text = typeof body?.text === "string" ? body.text : "";
     if (text.length > 20000) return { error: "O texto não pode exceder 20.000 caracteres." };
+    const textHtml = typeof body?.textHtml === "string" ? body.textHtml : "";
+    if (textHtml.length > 60000) return { error: "O texto formatado é grande demais." };
     const notes = typeof body?.notes === "string" ? body.notes.trim() : "";
     if (notes.length > 10000) return { error: "As observações não podem exceder 10.000 caracteres." };
 
@@ -139,6 +143,8 @@ function parseEssayBody(body) {
             totalScore: round(criteria.reduce((sum, c) => sum + c.score, 0)),
             maxScore: round(criteria.reduce((sum, c) => sum + c.max, 0)),
             text,
+            textHtml,
+            draft: body?.draft === true,
             notes,
         },
     };
@@ -172,7 +178,7 @@ export const createEssay = async (req, res) => {
         if (parsed.error) return res.status(400).json({ success: false, message: parsed.error });
 
         const essay = await Essay.create({ ...scope(req), ...parsed.data });
-        res.status(201).json({ success: true, message: "Redação registrada!", essay: present(essay) });
+        res.status(201).json({ success: true, message: parsed.data.draft ? "Rascunho salvo!" : "Redação registrada!", essay: present(essay) });
     } catch (error) {
         if (error?.name === "ValidationError") return res.status(400).json({ success: false, message: Object.values(error.errors)[0].message });
         serverError(res, "createEssay", error);
@@ -191,7 +197,7 @@ export const updateEssay = async (req, res) => {
         const essay = await Essay.findOneAndUpdate({ _id: id, ...scope(req) }, { $set: parsed.data }, { new: true, runValidators: true });
         if (!essay) return res.status(404).json({ success: false, message: "Redação não encontrada." });
 
-        res.status(200).json({ success: true, message: "Redação atualizada!", essay: present(essay) });
+        res.status(200).json({ success: true, message: parsed.data.draft ? "Rascunho salvo!" : "Redação atualizada!", essay: present(essay) });
     } catch (error) {
         if (error?.name === "ValidationError") return res.status(400).json({ success: false, message: Object.values(error.errors)[0].message });
         serverError(res, "updateEssay", error);
