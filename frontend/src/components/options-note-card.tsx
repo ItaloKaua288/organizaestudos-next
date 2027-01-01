@@ -33,9 +33,11 @@ interface OptionsNoteCardProps {
     note: Note;
     /** Tags já usadas na matéria, sugeridas ao editar. */
     tagSuggestions?: string[];
+    /** Chamado depois de fixar, editar, excluir ou mexer nos anexos. */
+    onChanged?: () => void;
 }
 
-export function OptionsNoteCard({ subjectId, note, tagSuggestions }: OptionsNoteCardProps) {
+export function OptionsNoteCard({ subjectId, note, tagSuggestions, onChanged }: OptionsNoteCardProps) {
     const [isOpenDialog, setIsOpenDialog] = useState(false)
     const [isExportOpen, setIsExportOpen] = useState(false)
     const [content, setContent] = useState(note.content)
@@ -55,6 +57,7 @@ export function OptionsNoteCard({ subjectId, note, tagSuggestions }: OptionsNote
 
             if (res.success) {
                 toast.success(res.message, { id: "delete-note" })
+                onChanged?.()
             } else {
                 toast.error(res.message, { id: "delete-note" })
             }
@@ -78,6 +81,7 @@ export function OptionsNoteCard({ subjectId, note, tagSuggestions }: OptionsNote
 
             if (res.success) {
                 toast.success(res.message, { id: "pin-note" })
+                onChanged?.()
             } else {
                 toast.error(res.message, { id: "pin-note" })
             }
@@ -107,6 +111,7 @@ export function OptionsNoteCard({ subjectId, note, tagSuggestions }: OptionsNote
 
             if (res.success) {
                 toast.success(res.message, { id: "update-note" })
+                onChanged?.()
                 setIsOpenDialog(false)
             } else {
                 // Mantém o diálogo aberto para a pessoa não perder as mudanças.
@@ -135,6 +140,7 @@ export function OptionsNoteCard({ subjectId, note, tagSuggestions }: OptionsNote
                 if (res.success && res.attachments) {
                     setAttachments(res.attachments)
                     toast.success("Anexo enviado!", { id: "upload-note-attachment" })
+                    onChanged?.()
                 } else {
                     toast.error(res.message, { id: "upload-note-attachment" })
                 }
@@ -162,6 +168,7 @@ export function OptionsNoteCard({ subjectId, note, tagSuggestions }: OptionsNote
             if (res.success && res.attachments) {
                 setAttachments(res.attachments)
                 toast.success("Anexo removido!", { id: "remove-note-attachment" })
+                onChanged?.()
             } else {
                 toast.error(res.message, { id: "remove-note-attachment" })
             }

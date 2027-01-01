@@ -4,8 +4,6 @@ import { createQuestionLogsAction } from "@/actions/questions.actions";
 import { changeReviewStatus, type ReviewPerformance } from "@/actions/review.actions";
 import { deleteAttachAction, openTopicAttachmentAction } from "@/actions/topics.actions";
 import { getQuestionStatsAction } from "@/actions/questions.actions";
-import { AddFlashcardDialog } from "@/components/add-flashcard-dialog";
-import { CreateNoteDialog } from "@/components/Create-note-dialog";
 import { QuestionLogDialog } from "@/components/question-log-dialog";
 import { WrongQuestionsSection } from "@/components/wrong-questions";
 import { DifficultyHint } from "@/components/difficulty-hint";
@@ -23,12 +21,13 @@ import { describeFailure, toastError } from "@/lib/toast-feedback";
 import { cn } from "@/lib/utils";
 import type { QuestionEntryInput, QuestionTopicStat } from "@/types/question";
 import type { Topic, TopicPriority, TopicStatus } from "@/types/topic";
-import { BookText, Check, ClipboardCheck, Clock, Layers, Download, ExternalLink, FileText, Link2, NotebookPen, RotateCw, StickyNote, Trash2 } from "lucide-react";
+import { BookText, Check, ClipboardCheck, Clock, Layers, Download, ExternalLink, FileText, Link2, GraduationCap, Paperclip, RotateCw, StickyNote, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { getColumn, KANBAN_COLUMNS } from "./kanban-config";
+import { FlashcardsTab, MaterialEditor, NotesTab, TopicActions } from "./topic-sheet-tabs";
 import { getOwnTitle, getReviewTimeline, type ReviewTone } from "./kanban-utils";
 
 const NODE_STYLE: Record<ReviewTone, string> = {
@@ -45,6 +44,9 @@ const TEXT_STYLE: Record<ReviewTone, string> = {
     upcoming: "text-muted-foreground",
 };
 
+const TABS = [["study", "Estudo", GraduationCap], ["material", "Material", Paperclip], ["notes", "Anotações", StickyNote], ["cards", "Flashcards", Layers]] as const;
+type TabKey = (typeof TABS)[number][0];
+
 type KanbanTopicSheetProps = {
     /** Assunto aberto. Fica no último valor enquanto o painel fecha, para o conteúdo não sumir na animação. */
     topic: Topic | null;
@@ -52,19 +54,19 @@ type KanbanTopicSheetProps = {
     onOpenChange: (open: boolean) => void;
     onMove: (topic: Topic, to: TopicStatus) => void;
     /**
-     * Além de ver, permite desfazer revisões e baixar/excluir anexos. No quadro fica desligado.
+     * Além de ver, permite desfazer revisões e baixar/excluir anexos.
      */
     manage?: boolean;
     /** Quando o painel abre dentro da própria página da matéria: esconde o atalho "Abrir matéria". */
     onSubjectPage?: boolean;
 };
 
-export function KanbanTopicSheet({ topic, open, onOpenChange, onMove, manage = false, onSubjectPage = false }: KanbanTopicSheetProps) {
+export function KanbanTopicSheet({ topic, open, onOpenChange, onMove, manage = true, onSubjectPage = false }: KanbanTopicSheetProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             {/* Centralizado na tela; o cabeçalho e o rodapé ficam fixos e só o miolo rola. */}
-            <DialogContent className="flex flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg">
-                {topic && <TopicDetail key={topic.id} topic={topic} onMove={onMove} manage={manage} onSubjectPage={onSubjectPage} />}
+            <DialogContent className="flex h-[92dvh] flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-2xl">
+                {topic && <TopicDetail key={topic.id} topic={topic} onMove={onMove} manage={manage} onSubjectPage={onSubjectPage} onClose={() => onOpenChange(false)} />}
             </DialogContent>
         </Dialog>
     );
@@ -75,18 +77,19 @@ function TopicDetail({
     onMove,
     manage,
     onSubjectPage,
+    onClose,
 }: {
     topic: Topic;
     onMove: (topic: Topic, to: TopicStatus) => void;
     manage: boolean;
     onSubjectPage: boolean;
+    onClose: () => void;
 }) {
     const router = useRouter();
-    const title = getOwnTitle(topic);
+    const [title, setTitle] = useState(() => getOwnTitle(topic));
+    const [tab, setTab] = useState<TabKey>("study");
     const subject = topic.subject;
     const [questionsOpen, setQuestionsOpen] = useState(false);
-    const [noteOpen, setNoteOpen] = useState(false);
-    const [flashOpen, setFlashOpen] = useState(false);
     const [isBusy, setIsBusy] = useState(false);
     const [wrongPending, setWrongPending] = useState(0);
     // Prioridade em estado próprio: muda na hora quando é salva aqui (bandeira) ou pela sugestão de dificuldade.
@@ -142,43 +145,51 @@ function TopicDetail({
                 <StatusControl topic={topic} onMove={onMove} />
             </DialogHeader>
 
-            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-5 py-5">
-                {manage && !topic.isContainer && (
-                    <DifficultyHint topicId={topic.id} priority={priority} onApplied={setPriority} version={questionsVersion} />
+            <div role="tablist" aria-label="Seções do assunto" className="mx-5 grid shrink-0 grid-cols-4 gap-1 rounded-xl border bg-foreground/4 p-1 text-xs">
+                {TABS.filter(([key]) => !topic.isContainer || key !== "material").map(([key, label, Icon]) => (
+                    <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}
+                        className={cn("flex flex-col items-center gap-1 rounded-lg py-1.5 transition-colors", tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground")}>
+                        <Icon className="size-4" aria-hidden />
+                        {label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
+                {/* A aba de estudo fica montada: é ela que conta as questões erradas pendentes. */}
+                <div role="tabpanel" className={cn("flex flex-col gap-6", tab !== "study" && "hidden")}>
+                    {manage && !topic.isContainer && (
+                        <DifficultyHint topicId={topic.id} priority={priority} onApplied={setPriority} version={questionsVersion} />
+                    )}
+                    <LastStudied topic={topic} version={questionsVersion} />
+                    <ReviewsSection topic={{ ...topic, priority }} manage={manage} wrongPending={wrongPending} />
+                    <div className="flex flex-col gap-3">
+                        <QuestionsSection topicId={topic.id} version={questionsVersion} />
+                        <Button type="button" variant="secondary" size="sm" onClick={() => setQuestionsOpen(true)}>
+                            <ClipboardCheck aria-hidden /> Registrar questões
+                        </Button>
+                    </div>
+                    <WrongQuestionsSection topicId={topic.id} topicTitle={title} onPendingChange={setWrongPending} />
+                </div>
+                {tab === "material" && (
+                    <div role="tabpanel" className="flex flex-col gap-5">
+                        <MaterialSection topic={topic} />
+                        {manage && <MaterialEditor key={topic.link} topic={topic} />}
+                    </div>
                 )}
-                <LastStudied topic={topic} version={questionsVersion} />
-                <ReviewsSection topic={{ ...topic, priority }} manage={manage} wrongPending={wrongPending} />
-                <MaterialSection topic={topic} manage={manage} onSubjectPage={onSubjectPage} />
-                <QuestionsSection topicId={topic.id} version={questionsVersion} />
-                <WrongQuestionsSection topicId={topic.id} topicTitle={title} onPendingChange={setWrongPending} />
+                {tab === "notes" && <div role="tabpanel"><NotesTab topic={topic} title={title} /></div>}
+                {tab === "cards" && <div role="tabpanel"><FlashcardsTab topic={topic} title={title} /></div>}
             </div>
 
             <footer className="flex shrink-0 flex-col gap-2 border-t px-5 py-4">
-                <div className="grid grid-cols-3 gap-2">
-                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setQuestionsOpen(true)}>
-                        <ClipboardCheck aria-hidden />
-                        <span className="truncate">Questões</span>
-                    </Button>
-                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setNoteOpen(true)}>
-                        <StickyNote aria-hidden />
-                        <span className="truncate">Anotação</span>
-                    </Button>
-                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setFlashOpen(true)}>
-                        <Layers aria-hidden />
-                        <span className="truncate">Flashcard</span>
-                    </Button>
-                </div>
-                <div className={cn("grid gap-2 border-t border-border pt-3", onSubjectPage ? "grid-cols-1" : "grid-cols-2")}>
+                <div className="flex gap-2">
+                    <TopicActions topic={topic} title={title} onRenamed={setTitle} onDeleted={onClose} />
                     {!onSubjectPage && (
-                        <Link href={`/materias/${subject.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 justify-center")}>
+                        <Link href={`/materias/${subject.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 flex-1 justify-center")}>
                             <BookText aria-hidden />
                             <span className="truncate">Abrir matéria</span>
                         </Link>
                     )}
-                    <Link href={`/notas/${subject.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 justify-center")}>
-                        <NotebookPen aria-hidden />
-                        <span className="truncate">Anotações da matéria</span>
-                    </Link>
                 </div>
             </footer>
 
@@ -195,26 +206,6 @@ function TopicDetail({
                 onSubmit={registerQuestions}
             />
 
-            {flashOpen && (
-                <AddFlashcardDialog
-                    open
-                    onOpenChange={setFlashOpen}
-                    subjectTitle={subject.title}
-                    subjectColor={subject.color}
-                    topicTitle={title}
-                />
-            )}
-
-            {noteOpen && (
-                <CreateNoteDialog
-                    subjectId={subject.id}
-                    open
-                    onOpenChange={setNoteOpen}
-                    initialTitle={title}
-                    initialTags={[]}
-                    hideTrigger
-                />
-            )}
         </>
     );
 }
@@ -492,11 +483,6 @@ function ReviewsSection({ topic, manage, wrongPending }: { topic: Topic; manage:
                 ))}
             </ol>
 
-            {done < 3 && (
-                <Link href="/revisoes" className="mt-3 inline-block rounded-md text-sm font-medium text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none">
-                    Ir para Revisões
-                </Link>
-            )}
         </section>
     );
 }
@@ -513,7 +499,7 @@ function parseSafeUrl(value: string | null | undefined): URL | null {
     }
 }
 
-function MaterialSection({ topic, manage, onSubjectPage }: { topic: Topic; manage: boolean; onSubjectPage: boolean }) {
+function MaterialSection({ topic }: { topic: Topic }) {
     const url = parseSafeUrl(topic.link);
     const attachments = topic.attachments ?? [];
     const empty = !url && attachments.length === 0;
@@ -569,19 +555,7 @@ function MaterialSection({ topic, manage, onSubjectPage }: { topic: Topic; manag
             </SectionTitle>
 
             {empty ? (
-                <p className="text-sm text-balance text-muted-foreground">
-                    {onSubjectPage ? (
-                        "Nenhum link ou anexo neste assunto. Use o clipe da linha para anexar um PDF ou edite o assunto para adicionar um link."
-                    ) : (
-                        <>
-                            Nenhum link ou anexo neste assunto. Você pode adicioná-los em{" "}
-                            <Link href={`/materias/${topic.subject.id}`} className="rounded-sm font-medium text-primary hover:underline focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none">
-                                Matérias
-                            </Link>
-                            .
-                        </>
-                    )}
-                </p>
+                <p className="text-sm text-muted-foreground">Nenhum link ou anexo neste assunto ainda. Adicione abaixo.</p>
             ) : (
                 <div className="-mx-2 flex min-w-0 flex-col gap-0.5">
                     {url && (
@@ -613,7 +587,7 @@ function MaterialSection({ topic, manage, onSubjectPage }: { topic: Topic; manag
                                 <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
                             </button>
 
-                            {manage && attachment.public_id && (
+                            {attachment.public_id && (
                                 <>
                                     <button
                                         type="button"

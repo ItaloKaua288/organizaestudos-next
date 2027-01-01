@@ -24,12 +24,14 @@ const RATING_BUTTONS: {
 /** Um cartão que ainda vai voltar hoje (aprendizado) é reinserido a poucos cartões de distância. */
 const REINSERT_DISTANCE = 4;
 
-export function StudySession({ deck, initialCards, tag, learnAheadMinutes }: {
+export function StudySession({ deck, initialCards, tag, learnAheadMinutes, onExit }: {
     deck: { id: string; name: string; color: string };
     initialCards: Flashcard[];
     /** Quando definida, a sessão estuda só os cartões com essa tag. */
     tag?: string | null;
     learnAheadMinutes: number;
+    /** Quando a sessão roda dentro de um painel: troca os links de navegação por um botão de voltar. */
+    onExit?: () => void;
 }) {
     const [queue, setQueue] = useState<Flashcard[]>(initialCards);
     const [showAnswer, setShowAnswer] = useState(false);
@@ -130,12 +132,18 @@ export function StudySession({ deck, initialCards, tag, learnAheadMinutes }: {
                 )}
 
                 <div className="flex flex-wrap justify-center gap-2">
-                    <Link href="/flashcards" className={buttonVariants({ variant: "outline" })}>
-                        <CornerDownLeft /> Voltar aos baralhos
-                    </Link>
-                    <Link href={`/flashcards/${deck.id}`} className={buttonVariants({ variant: "ghost" })}>
-                        Gerenciar cartões
-                    </Link>
+                    {onExit ? (
+                        <Button variant="outline" onClick={onExit}><CornerDownLeft /> Voltar aos cartões</Button>
+                    ) : (
+                        <>
+                            <Link href="/flashcards" className={buttonVariants({ variant: "outline" })}>
+                                <CornerDownLeft /> Voltar aos baralhos
+                            </Link>
+                            <Link href={`/flashcards/${deck.id}`} className={buttonVariants({ variant: "ghost" })}>
+                                Gerenciar cartões
+                            </Link>
+                        </>
+                    )}
                 </div>
             </div>
         );
@@ -147,7 +155,7 @@ export function StudySession({ deck, initialCards, tag, learnAheadMinutes }: {
     return (
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
             <div className="flex items-center justify-between gap-3">
-                <Link href="/flashcards" className="inline-flex min-w-0 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                <Link href="/flashcards" onClick={(event) => { if (onExit) { event.preventDefault(); onExit(); } }} className="inline-flex min-w-0 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
                     <CornerDownLeft className="size-3.5 shrink-0" />
                     <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ backgroundColor: deck.color }} aria-hidden="true" />
                     <span className="truncate">{deck.name}</span>

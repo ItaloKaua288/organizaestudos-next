@@ -35,9 +35,11 @@ interface CreateNoteDialogProps {
     onSubjectChange?: (id: string) => void
     /** Esconde o botão "Nova Nota" (quando o diálogo é aberto por outro lugar). */
     hideTrigger?: boolean
+    /** Chamado depois que a nota é criada (com os anexos já enviados). */
+    onCreated?: () => void
 }
 
-export function CreateNoteDialog({ subjectId, tagSuggestions, open, onOpenChange, initialTitle, initialTags, hideTrigger, initialContent = "", subjectOptions, onSubjectChange }: CreateNoteDialogProps) {
+export function CreateNoteDialog({ subjectId, tagSuggestions, open, onOpenChange, initialTitle, initialTags, hideTrigger, initialContent = "", subjectOptions, onSubjectChange, onCreated }: CreateNoteDialogProps) {
     const [conteudo, setConteudo] = useState(initialContent)
     const [tags, setTags] = useState<string[]>(initialTags ?? [])
     const [files, setFiles] = useState<File[]>([])
@@ -101,6 +103,7 @@ export function CreateNoteDialog({ subjectId, tagSuggestions, open, onOpenChange
 
             resetForm()
             setIsOpenDialog(false)
+            onCreated?.()
         } catch (error) {
             console.error("Erro ao criar nota:", error)
             toast.error("Erro ao criar nota. Tente novamente.", { id: "create-note" })

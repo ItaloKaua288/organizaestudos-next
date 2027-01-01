@@ -638,3 +638,28 @@ export async function updateTopicPriorityAction(topicId: string, priority: Topic
         return { success: false, message: "Ocorreu um erro inesperado." };
     }
 }
+
+/** Altera só o título e/ou o link. Não envia datas, para não reagendar as revisões. */
+export async function updateTopicFieldsAction(topicId: string, fields: { title?: string; link?: string | null }) {
+    const parsed = z.object({ title: z.string().trim().min(1).optional(), link: z.url({ protocol: /^https?$/ }).nullable().optional() }).safeParse(fields);
+    if (!topicId || !parsed.success) return { success: false, message: "Dados inválidos. O link precisa começar com http:// ou https://." };
+
+    try {
+        const res = await fetch(`${await getBaseUrl()}/topics/${topicId}`, {
+            method: "PUT",
+            headers: await getAuthHeaders(),
+            body: JSON.stringify(parsed.data)
+        });
+
+        if (!res.ok) {
+            const errorData = await res.json().catch(() => ({}));
+            return { success: false, message: errorData.message || "Falha da API ao atualizar assunto." };
+        }
+
+        revalidateSubjectPages((await res.json()).topic?.subject_id);
+        return { success: true, message: "Assunto atualizado!" };
+    } catch (error) {
+        console.error("Erro ao atualizar assunto:", error);
+        return { success: false, message: "Ocorreu um erro inesperado." };
+    }
+}
