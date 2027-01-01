@@ -303,7 +303,7 @@ export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId, 
         <TargetProvider value={target}>
         <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div role="tablist" aria-label="Seções do desempenho" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-foreground/4 p-1 text-sm sm:inline-grid sm:w-auto sm:grid-cols-5">
+                <div role="tablist" aria-label="Seções do desempenho" className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-foreground/4 p-1 text-sm sm:inline-grid sm:w-auto sm:grid-cols-5 max-sm:w-full max-sm:grid-cols-6">
                     {([["resumo", "Resumo"], ["materias", "Matérias e registros"], ["prova", "Prova"], ["dificuldade", "Dificuldades"], ["erradas", "Questões erradas"]] as const).map(([key, label]) => (
                         <button
                             key={key}
@@ -314,7 +314,7 @@ export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId, 
                             aria-controls={`panel-${key}`}
                             onClick={() => setTab(key)}
                             className={cn(
-                                "cursor-pointer rounded-lg px-4 py-1.5 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
+                                "cursor-pointer rounded-lg px-4 py-1.5 max-sm:col-span-2 max-sm:px-1 max-sm:text-[0.8rem] max-sm:leading-tight max-sm:[&:nth-child(n+4)]:col-span-3 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
                                 tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground"
                             )}
                         >
@@ -322,7 +322,7 @@ export function DesempenhoClient({ stats, examDate, initialTab, initialTopicId, 
                         </button>
                     ))}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>button:last-child:nth-child(odd)]:col-span-2">
                 <Popover>
                     <PopoverTrigger render={<Button variant="outline" size="sm" />}>
                         <Target className="h-4 w-4" /> Meta: {target}%

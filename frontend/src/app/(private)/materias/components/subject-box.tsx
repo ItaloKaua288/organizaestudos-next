@@ -186,8 +186,8 @@ export default function SubjectBox({
 
     return (
         <div className="glass rounded-2xl p-4 sm:p-5">
-            <header className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
+            <header className="flex items-center justify-between gap-2 max-sm:flex-wrap max-sm:gap-y-1">
+                <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
                     {dragHandle}
                     <button
                         type="button"
@@ -204,7 +204,7 @@ export default function SubjectBox({
                         style={{ backgroundColor: subject.color }}
                         aria-hidden="true"
                     />
-                    <h2 className="truncate text-base font-semibold">{subject.title}</h2>
+                    <h2 className="truncate text-base font-semibold max-sm:whitespace-normal max-sm:break-words">{subject.title}</h2>
                     {!isExpanded && (
                         <Badge variant="secondary" title="Assuntos nesta matéria">
                             {topics.filter((topic) => !topic.isContainer).length}
@@ -212,7 +212,7 @@ export default function SubjectBox({
                     )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="flex shrink-0 items-center gap-0.5 max-sm:ml-auto">
                     <Link
                         className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-foreground/8 hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
                         href={`/materias/${subject?.id}`}

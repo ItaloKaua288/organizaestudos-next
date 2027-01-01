@@ -262,7 +262,7 @@ export function CycleView({ initialCycle, subjects, pendingTopicsBySubject, topi
 
     return (
         <section className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>*]:w-full max-sm:[&>*]:justify-center max-sm:[&>div>button]:w-full max-sm:[&>div>button]:max-w-none max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
                 {switcher}
                 <Button variant="outline" size="sm" onClick={() => setIsEditorOpen(true)} disabled={isBusy}>
                     <Pencil className="h-4 w-4" /> Editar ciclo

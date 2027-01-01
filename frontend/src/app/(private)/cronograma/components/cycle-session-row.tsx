@@ -51,7 +51,7 @@ export function CycleSessionRow({ session, index, isCurrent, isBusy, onOpenDetai
             ref={setRowRef}
             aria-current={isCurrent ? "step" : undefined}
             className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors hover:bg-foreground/6",
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm max-sm:flex-wrap max-sm:gap-x-2 max-sm:gap-y-1 transition-colors hover:bg-foreground/6",
                 isCurrent && "bg-primary/8 ring-1 ring-primary/30",
                 session.inactive && "opacity-50",
                 // Linha arrastada = fantasma: espaço pontilhado do mesmo tamanho, mostrando onde ela vai ficar.
@@ -78,12 +78,14 @@ export function CycleSessionRow({ session, index, isCurrent, isBusy, onOpenDetai
                 onClick={() => (isReview ? onOpenReviews?.() : onOpenDetail(session.subject))}
                 title={isReview ? "Ver as revisões de hoje" : "Ver assunto a ser estudado"}
                 className={cn(
-                    "flex-1 truncate rounded-md text-left font-medium transition-colors enabled:cursor-pointer enabled:hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
+                    "flex-1 truncate max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-words rounded-md text-left font-medium transition-colors enabled:cursor-pointer enabled:hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
                     session.status === "CONCLUIDA" && "line-through text-muted-foreground"
                 )}
             >
                 {session.subject.title}
             </button>
+            {/* No celular, duração e situação vão para uma segunda linha, deixando o nome inteiro. */}
+            <span className="contents max-sm:flex max-sm:basis-full max-sm:items-center max-sm:gap-2 max-sm:pl-13 max-sm:text-xs">
             {isReview && reviewCount !== undefined && (
                 <Badge variant="outline" className="shrink-0">{reviewCount} {reviewCount === 1 ? "revisão" : "revisões"}</Badge>
             )}
@@ -97,6 +99,7 @@ export function CycleSessionRow({ session, index, isCurrent, isBusy, onOpenDetai
                     {STATUS_LABEL[session.status]}
                 </Badge>
             )}
+            </span>
         </li>
     );
 }

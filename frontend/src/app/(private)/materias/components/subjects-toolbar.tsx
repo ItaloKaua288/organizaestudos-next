@@ -48,9 +48,9 @@ export function SubjectsToolbar({
 
     return (
         <div className="mb-4 flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>button]:justify-center">
                 {showSearch && (
-                    <div className="relative min-w-44 flex-1 sm:max-w-xs">
+                    <div className="relative min-w-44 flex-1 max-sm:col-span-2 sm:max-w-xs">
                         <label htmlFor={searchId} className="sr-only">Buscar matéria</label>
                         <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                         <input
@@ -82,7 +82,7 @@ export function SubjectsToolbar({
                     </div>
                 )}
 
-                <div className="glass relative inline-flex h-8 items-center rounded-lg text-[0.8rem]">
+                <div className="glass relative inline-flex h-8 items-center rounded-lg text-[0.8rem] max-sm:col-span-2">
                     <label htmlFor={sortId} className="sr-only">Ordenar matérias</label>
                     {prefs.sort === "nome"
                         ? <ArrowDownAZ size={14} className="pointer-events-none absolute left-2.5 text-muted-foreground" aria-hidden="true" />
@@ -91,7 +91,7 @@ export function SubjectsToolbar({
                         id={sortId}
                         value={prefs.sort}
                         onChange={(event) => onPrefsChange({ ...prefs, sort: event.target.value as SubjectSort })}
-                        className="h-full cursor-pointer appearance-none rounded-lg bg-transparent pr-3 pl-8 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/40 [&>option]:bg-background [&>option]:text-foreground"
+                        className="h-full cursor-pointer appearance-none max-sm:w-full rounded-lg bg-transparent pr-3 pl-8 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/40 [&>option]:bg-background [&>option]:text-foreground"
                     >
                         {SORT_OPTIONS.map((option) => (
                             <option key={option.value} value={option.value}>{option.label}</option>

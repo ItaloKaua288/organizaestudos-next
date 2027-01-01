@@ -295,7 +295,7 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
 
     return (
         <div className="flex flex-col gap-4">
-            <div role="tablist" aria-label="Seções da redação" className="flex gap-1 self-start overflow-x-auto rounded-xl border border-border bg-foreground/4 p-1 text-sm max-w-full">
+            <div role="tablist" aria-label="Seções da redação" className="flex gap-1 self-start overflow-x-auto rounded-xl border border-border bg-foreground/4 p-1 text-sm max-w-full max-sm:grid max-sm:grid-cols-6 max-sm:self-stretch">
                 {([["redacoes", "Redações", FileText], ["evolucao", "Evolução", TrendingUp], ["erros", "Erros", TriangleAlert], ["repertorio", "Repertório", BookMarked], ["esqueleto", "Esqueleto", Workflow]] as const).map(([key, label, TabIcon]) => (
                     <button
                         key={key}
@@ -304,7 +304,7 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
                         aria-selected={tab === key}
                         onClick={() => setTab(key)}
                         className={cn(
-                            "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
+                            "flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-4 py-1.5 max-sm:col-span-2 max-sm:justify-center max-sm:gap-1 max-sm:px-1 max-sm:text-[0.8rem] max-sm:[&:nth-child(n+4)]:col-span-3 transition-colors duration-150 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none motion-reduce:transition-none",
                             tab === key ? "bg-primary/15 font-medium text-primary" : "text-muted-foreground hover:text-foreground"
                         )}
                     >
@@ -316,12 +316,12 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
 
             {isEssayTab && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <p className="flex items-center gap-1.5 text-sm text-muted-foreground max-sm:flex-wrap">
                         <ListChecks className="size-4" aria-hidden />
                         {criteria.length} {criteria.length === 1 ? "critério" : "critérios"} · nota máxima {formatScore(maxTotal)}
                         {isDefaultCriteria && <span className="text-xs">(modelo padrão, ajuste ao da sua banca)</span>}
                     </p>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
                         <Button variant="outline" size="sm" onClick={() => setCriteriaOpen(true)} disabled={isBusy}>
                             <Settings2 className="size-4" /> Critérios
                         </Button>
@@ -337,8 +337,8 @@ export function RedacaoClient({ state, repertoires, skeletons }: { state: Essays
                     <h2 className="text-sm font-medium">Rascunhos</h2>
                     <ul className="flex flex-col gap-1">
                         {drafts.map((draft) => (
-                            <li key={draft.id} className="flex items-center gap-2">
-                                <span className="min-w-0 flex-1 truncate text-sm">{draft.theme}</span>
+                            <li key={draft.id} className="flex items-center gap-2 max-sm:flex-wrap max-sm:justify-end">
+                                <span className="min-w-0 flex-1 truncate text-sm max-sm:basis-full">{draft.theme}</span>
                                 <Button size="sm" variant="outline" disabled={isBusy} onClick={() => openEdit(draft)}>Continuar escrevendo</Button>
                                 <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => void handleDelete(draft)}>Excluir</Button>
                             </li>

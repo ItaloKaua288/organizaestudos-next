@@ -535,7 +535,7 @@ export function Navbar2({ hasToken = false, pendingReviews = 0 }: { hasToken?: b
                                     href={href}
                                     aria-current={isActive(href) ? "page" : undefined}
                                     className={cn(
-                                        "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
+                                        "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] max-sm:px-0 max-sm:text-[10.5px] max-sm:tracking-tight font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
                                         isActive(href) ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
                                     )}
                                 >
@@ -551,7 +551,7 @@ export function Navbar2({ hasToken = false, pendingReviews = 0 }: { hasToken?: b
                                 onClick={() => setSheetOpen(true)}
                                 aria-haspopup="dialog"
                                 className={cn(
-                                    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
+                                    "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] max-sm:px-0 max-sm:text-[10.5px] max-sm:tracking-tight font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
                                     moreActive ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
                                 )}
                             >

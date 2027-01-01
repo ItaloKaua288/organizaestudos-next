@@ -386,7 +386,7 @@ export function TopicRow({
             <div
                 ref={setRowRef}
                 onClick={handleRowClick}
-                className={`group/row border flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition-colors duration-150 hover:bg-foreground/6 ${isContainer ? "" : "cursor-pointer"} ${isDragging ? "border-dashed border-primary/60 bg-primary/10 hover:bg-primary/10 [&>*]:invisible" : ""}`}
+                className={`group/row border flex w-full items-center gap-2 max-sm:gap-1.5 rounded-lg px-2 py-1.5 text-sm transition-colors duration-150 hover:bg-foreground/6 ${isContainer ? "" : "cursor-pointer"} ${isDragging ? "border-dashed border-primary/60 bg-primary/10 hover:bg-primary/10 [&>*]:invisible" : ""}`}
             >
                 {dragProps && (
                     <span
@@ -427,7 +427,7 @@ export function TopicRow({
 
                 {isContainer ? (
                     <span
-                        className="block min-w-0 flex-1 truncate text-left font-medium"
+                        className="block min-w-0 flex-1 truncate text-left font-medium max-sm:line-clamp-3 max-sm:whitespace-normal max-sm:break-words"
                         title={topic.title}
                     >
                         {topic.title}
@@ -439,7 +439,7 @@ export function TopicRow({
                             data-topic-open=""
                             aria-haspopup="dialog"
                             aria-label={`Ver informações de ${topic.title}`}
-                            className={`block min-w-0 cursor-pointer truncate rounded-md text-left font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none ${topic.status === "CONCLUIDO" ? "text-muted-foreground" : ""}`}
+                            className={`block min-w-0 cursor-pointer truncate max-sm:line-clamp-3 max-sm:whitespace-normal max-sm:break-words rounded-md text-left font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none ${topic.status === "CONCLUIDO" ? "text-muted-foreground" : ""}`}
                             title={topic.title}
                         >
                             {topic.title}

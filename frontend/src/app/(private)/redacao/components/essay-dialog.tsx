@@ -196,10 +196,10 @@ function EssayForm({ onOpenChange, essay, criteria, repertoires, skeletons, isBu
 
     return (
         <DialogContent showCloseButton={false} className="top-0 left-0 flex h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none p-0 sm:max-w-full">
-            <DialogHeader className="flex-row flex-wrap items-center gap-2 border-b p-3">
+            <DialogHeader className="flex-row flex-wrap items-center gap-2 border-b p-3 max-sm:grid max-sm:grid-cols-3 max-sm:gap-1.5 max-sm:p-2 max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:flex-col max-sm:[&>button]:gap-0.5 max-sm:[&>button]:px-1 max-sm:[&>button]:py-1 max-sm:[&>button]:text-[0.7rem] max-sm:[&>button]:leading-tight max-sm:[&>button]:whitespace-normal max-sm:[&>button:last-child:nth-child(even)]:col-span-2">
                 <DialogTitle className="sr-only">{essay ? "Editar redação" : "Nova redação"}</DialogTitle>
                 <DialogDescription className="sr-only">Escreva o texto e informe as notas.</DialogDescription>
-                <Input aria-label="Tema" value={theme} maxLength={200} placeholder="Tema da redação" className="min-w-48 flex-1 text-base font-medium" onChange={(event) => setTheme(event.target.value)} autoFocus />
+                <Input aria-label="Tema" value={theme} maxLength={200} placeholder="Tema da redação" className="min-w-48 flex-1 text-base font-medium max-sm:col-span-3 max-sm:min-w-0" onChange={(event) => setTheme(event.target.value)} autoFocus />
                 <Button type="button" variant="outline" onClick={() => setRunning((v) => !v)}>
                     {running ? <Pause className="size-4" aria-hidden /> : <Timer className="size-4" aria-hidden />}
                     {running ? "Pausar" : "Cronometrar"}

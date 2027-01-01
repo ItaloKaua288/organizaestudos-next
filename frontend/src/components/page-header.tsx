@@ -7,10 +7,12 @@ type PageHeaderProps = {
   /** Botões ou filtros alinhados à direita do título. */
   actions?: ReactNode;
   className?: string;
+  /** Ajustes só da linha de botões (ex.: grade no celular). */
+  actionsClassName?: string;
 };
 
 /** Cabeçalho padrão das páginas: título grande em frase normal, descrição curta e ações. */
-export function PageHeader({ title, description, actions, className }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, className, actionsClassName }: PageHeaderProps) {
   return (
     <header className={cn("flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-6", className)}>
       <div className="min-w-0 space-y-1.5">
@@ -19,7 +21,7 @@ export function PageHeader({ title, description, actions, className }: PageHeade
           <p className="max-w-prose text-sm text-muted-foreground sm:text-base">{description}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className={cn("flex flex-wrap items-center gap-2", actionsClassName)}>{actions}</div> : null}
     </header>
   );
 }

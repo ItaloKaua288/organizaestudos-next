@@ -59,6 +59,7 @@ export default function RevisaoPage() {
         <div>
             <PageHeader
                 title="Revisões"
+                actionsClassName="max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&>*]:w-full max-sm:[&>*]:justify-center max-sm:[&>*:last-child:nth-child(odd)]:col-span-2"
                 actions={
                     <>
                         <ReviewRules />

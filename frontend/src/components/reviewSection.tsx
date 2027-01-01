@@ -226,7 +226,7 @@ export function ReviewItem({ item, reviewIndex, reviewLimit: limitProp, reviewLo
                         data-review-row={isConcludedSection ? undefined : ""}
                         className="group/row flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border-b px-3 py-3 transition-colors duration-150 outline-none hover:bg-foreground/6 focus-visible:ring-3 focus-visible:ring-ring/40"
                     >
-                        <div className="flex-1 min-w-0 text-sm flex items-center gap-2.5">
+                        <div className="flex-1 min-w-0 text-sm flex items-center gap-2.5 max-sm:basis-full">
                     <span
                         className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: item.subject.color }}
@@ -240,7 +240,7 @@ export function ReviewItem({ item, reviewIndex, reviewLimit: limitProp, reviewLo
                                 data-topic-open=""
                                 aria-haspopup="dialog"
                                 aria-label={`Ver informações de ${item.title}`}
-                                className="cursor-pointer truncate rounded-md text-start font-medium text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+                                className="cursor-pointer truncate max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:break-words rounded-md text-start font-medium text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
                             >
                                 {item.title}
                             </button>
@@ -264,7 +264,7 @@ export function ReviewItem({ item, reviewIndex, reviewLimit: limitProp, reviewLo
                         <Button
                             variant="secondary"
                             size="sm"
-                            className="shrink-0"
+                            className="shrink-0 max-sm:ml-auto"
                             onClick={(e) => { e.stopPropagation(); setIsRating((v) => !v); }}
                             disabled={isPending}
                             aria-expanded={isRating}

@@ -315,14 +315,14 @@ export function MarcadorClient() {
                             className="min-h-80"
                         />
                         <p role="alert" className="text-sm text-destructive empty:hidden">{error}</p>
-                        <div className="flex flex-wrap gap-2">
-                            <Button onClick={generate} title="Ctrl+Enter">Gerar questões</Button>
+                        <div className="flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2 max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-10 max-sm:[&>button]:whitespace-normal">
+                            <Button className="max-sm:col-span-2" onClick={generate} title="Ctrl+Enter">Gerar questões</Button>
                             <Button variant="outline" onClick={() => update({ text: EXAMPLE })}>Usar exemplo</Button>
                             <Button variant="outline" onClick={() => void copyPrompt()}>
                                 <Copy aria-hidden />
                                 {copied === "ok" ? "Prompt copiado" : copied === "error" ? "Não foi possível copiar" : "Copiar prompt para IA"}
                             </Button>
-                            <Button variant="ghost" onClick={() => { update({ text: "" }); setError(""); }} disabled={!text}>Limpar</Button>
+                            <Button variant="ghost" className="max-sm:last:col-span-2" onClick={() => { update({ text: "" }); setError(""); }} disabled={!text}>Limpar</Button>
                             {questions.length > 0 && (
                                 <Button variant="ghost" className="sm:ml-auto" onClick={() => update({ open: true })}>Voltar para a prova</Button>
                             )}
