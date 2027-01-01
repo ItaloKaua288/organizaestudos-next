@@ -26,6 +26,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { AddFlashcardDialog } from "@/components/add-flashcard-dialog";
+import { CreateNoteDialog } from "@/components/Create-note-dialog";
 import { getColumn, KANBAN_COLUMNS } from "./kanban-config";
 import { FlashcardsTab, MaterialEditor, NotesTab, TopicActions } from "./topic-sheet-tabs";
 import { getOwnTitle, getReviewTimeline, type ReviewTone } from "./kanban-utils";
@@ -90,6 +92,10 @@ function TopicDetail({
     const [tab, setTab] = useState<TabKey>("study");
     const subject = topic.subject;
     const [questionsOpen, setQuestionsOpen] = useState(false);
+    const [noteOpen, setNoteOpen] = useState(false);
+    const [flashOpen, setFlashOpen] = useState(false);
+    // Recarrega a aba aberta depois de criar algo pelos botões de baixo.
+    const [contentVersion, setContentVersion] = useState(0);
     const [isBusy, setIsBusy] = useState(false);
     const [wrongPending, setWrongPending] = useState(0);
     // Prioridade em estado próprio: muda na hora quando é salva aqui (bandeira) ou pela sugestão de dificuldade.
@@ -138,7 +144,8 @@ function TopicDetail({
                     ) : (
                         <PriorityMark priority={priority} className="mt-1.5" />
                     )}
-                    <span className="min-w-0 pt-0.5 wrap-break-word">{title}</span>
+                    <span className="min-w-0 flex-1 pt-0.5 wrap-break-word">{title}</span>
+                    <TopicActions topic={topic} title={title} onRenamed={setTitle} onDeleted={onClose} />
                 </DialogTitle>
                 <DialogDescription className="sr-only">Detalhes do assunto: situação, revisões, material de estudo e questões.</DialogDescription>
 
@@ -163,12 +170,7 @@ function TopicDetail({
                     )}
                     <LastStudied topic={topic} version={questionsVersion} />
                     <ReviewsSection topic={{ ...topic, priority }} manage={manage} wrongPending={wrongPending} />
-                    <div className="flex flex-col gap-3">
-                        <QuestionsSection topicId={topic.id} version={questionsVersion} />
-                        <Button type="button" variant="secondary" size="sm" onClick={() => setQuestionsOpen(true)}>
-                            <ClipboardCheck aria-hidden /> Registrar questões
-                        </Button>
-                    </div>
+                    <QuestionsSection topicId={topic.id} version={questionsVersion} />
                     <WrongQuestionsSection topicId={topic.id} topicTitle={title} onPendingChange={setWrongPending} />
                 </div>
                 {tab === "material" && (
@@ -177,21 +179,59 @@ function TopicDetail({
                         {manage && <MaterialEditor key={topic.link} topic={topic} />}
                     </div>
                 )}
-                {tab === "notes" && <div role="tabpanel"><NotesTab topic={topic} title={title} /></div>}
-                {tab === "cards" && <div role="tabpanel"><FlashcardsTab topic={topic} title={title} /></div>}
+                {tab === "notes" && <div role="tabpanel"><NotesTab key={contentVersion} topic={topic} title={title} /></div>}
+                {tab === "cards" && <div role="tabpanel"><FlashcardsTab key={contentVersion} topic={topic} title={title} /></div>}
             </div>
 
             <footer className="flex shrink-0 flex-col gap-2 border-t px-5 py-4">
-                <div className="flex gap-2">
-                    <TopicActions topic={topic} title={title} onRenamed={setTitle} onDeleted={onClose} />
-                    {!onSubjectPage && (
-                        <Link href={`/materias/${subject.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "min-w-0 flex-1 justify-center")}>
-                            <BookText aria-hidden />
-                            <span className="truncate">Abrir matéria</span>
-                        </Link>
-                    )}
+                <div className="grid grid-cols-3 gap-2">
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setQuestionsOpen(true)}>
+                        <ClipboardCheck aria-hidden />
+                        <span className="truncate">Questões</span>
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setNoteOpen(true)}>
+                        <StickyNote aria-hidden />
+                        <span className="truncate">Anotação</span>
+                    </Button>
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setFlashOpen(true)}>
+                        <Layers aria-hidden />
+                        <span className="truncate">Flashcard</span>
+                    </Button>
                 </div>
+                {!onSubjectPage && (
+                    <div className="border-t border-border pt-3">
+                        <Link href={`/materias/${subject.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full justify-center")}>
+                            <BookText aria-hidden />
+                            Ir para a página da matéria
+                        </Link>
+                    </div>
+                )}
             </footer>
+
+            {flashOpen && (
+                <AddFlashcardDialog
+                    open
+                    onOpenChange={(open) => {
+                        setFlashOpen(open);
+                        if (!open) setContentVersion((value) => value + 1);
+                    }}
+                    subjectTitle={subject.title}
+                    subjectColor={subject.color}
+                    topicTitle={title}
+                />
+            )}
+
+            {noteOpen && (
+                <CreateNoteDialog
+                    subjectId={subject.id}
+                    open
+                    onOpenChange={setNoteOpen}
+                    initialTitle={title}
+                    initialTags={[]}
+                    hideTrigger
+                    onCreated={() => setContentVersion((value) => value + 1)}
+                />
+            )}
 
             <QuestionLogDialog
                 open={questionsOpen}

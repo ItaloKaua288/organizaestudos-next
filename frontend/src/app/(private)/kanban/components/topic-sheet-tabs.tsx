@@ -303,12 +303,14 @@ export function TopicActions({ topic, title, onRenamed, onDeleted }: { topic: To
 
     return (
         <>
-            <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1" onClick={() => { setName(title); setMode("rename"); }}>
-                <Pencil aria-hidden /> Renomear
-            </Button>
-            <Button type="button" variant="outline" size="sm" className="min-w-0 flex-1 text-destructive hover:text-destructive" onClick={() => setMode("delete")}>
-                <Trash2 aria-hidden /> Excluir
-            </Button>
+            <span className="flex shrink-0">
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="Renomear assunto" title="Renomear assunto" onClick={() => { setName(title); setMode("rename"); }}>
+                    <Pencil className="size-4" />
+                </Button>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label="Excluir assunto" title="Excluir assunto" className="hover:text-destructive" onClick={() => setMode("delete")}>
+                    <Trash2 className="size-4" />
+                </Button>
+            </span>
 
             <Dialog open={mode !== null} onOpenChange={(open) => !open && setMode(null)}>
                 <DialogContent showCloseButton={false}>
