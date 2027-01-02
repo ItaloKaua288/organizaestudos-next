@@ -10,12 +10,29 @@ type Ctx = { prefs: AppearancePrefs; update: (patch: Partial<AppearancePrefs>) =
 const NavPrefsContext = createContext<Ctx | null>(null);
 
 /**
- * Estado das preferências de aparência. Os valores iniciais vêm dos cookies (lidos no servidor, sem "pulo"
- * na primeira pintura); ao mudar, a tela atualiza na hora e o cookie é salvo em segundo plano.
+ * Estado das preferências de aparência. Os valores iniciais vêm da conta (lidos no servidor, sem "pulo"
+ * na primeira pintura); ao mudar, a tela atualiza na hora e a conta é salva em segundo plano.
+ * `toUpload`: escolhas antigas deste navegador que ainda não estão na conta.
  */
-export function NavPrefsProvider({ initial, children }: { initial: AppearancePrefs; children: ReactNode }) {
+export function NavPrefsProvider({
+    initial,
+    toUpload,
+    children,
+}: {
+    initial: AppearancePrefs;
+    toUpload?: Partial<AppearancePrefs>;
+    children: ReactNode;
+}) {
     const [prefs, setPrefs] = useState(initial);
     const current = useRef(initial);
+
+    const uploaded = useRef(false);
+    useEffect(() => {
+        if (!toUpload || uploaded.current) return;
+        uploaded.current = true;
+        // Falhou? Sem aviso: tenta de novo no próximo carregamento.
+        setAppearanceAction(toUpload).catch(() => {});
+    }, [toUpload]);
 
     useEffect(() => {
         document.documentElement.dataset.density = prefs.density;

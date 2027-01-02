@@ -1,4 +1,7 @@
-/** Preferências de aparência do site, guardadas em cookies (escolhidas na página de perfil). */
+/**
+ * Preferências de aparência do site (escolhidas na página de perfil). Ficam salvas na conta, para valer
+ * em qualquer navegador ou aparelho; os cookies são uma cópia deste navegador.
+ */
 
 /** "top": barra flutuante no topo (padrão). "sidebar": menu lateral fixo. */
 export type NavLayout = "top" | "sidebar";
@@ -56,4 +59,17 @@ export function readPrefs(get: (name: string) => string | undefined): Appearance
 export function serializePref(key: keyof AppearancePrefs, value: AppearancePrefs[keyof AppearancePrefs]): string {
   if (key === "collapsed") return value ? "1" : "0";
   return String(value);
+}
+
+/** Junta as preferências da conta (prioridade) com os cookies deste navegador. */
+export function mergePrefs(
+  account: Partial<AppearancePrefs>,
+  getCookie: (name: string) => string | undefined
+): AppearancePrefs {
+  const saved = new Map<string, string>();
+  for (const key of Object.keys(PREF_COOKIES) as (keyof AppearancePrefs)[]) {
+    const value = account[key];
+    if (value !== undefined) saved.set(PREF_COOKIES[key], serializePref(key, value));
+  }
+  return readPrefs((name) => saved.get(name) ?? getCookie(name));
 }

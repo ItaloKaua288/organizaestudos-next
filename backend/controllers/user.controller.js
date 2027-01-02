@@ -57,6 +57,56 @@ export const updateUser = async (req, res) => {
     }
 }
 
+// Opções aceitas para cada preferência de aparência.
+const APPEARANCE_OPTIONS = {
+    layout: ["top", "sidebar"],
+    collapsed: [true, false],
+    side: ["left", "right"],
+    density: ["comfortable", "compact"],
+    width: ["narrow", "default", "wide"],
+};
+
+// Só as chaves conhecidas e com valor válido.
+const cleanAppearance = (input) =>
+    Object.fromEntries(
+        Object.entries(APPEARANCE_OPTIONS)
+            .filter(([key, options]) => options.includes(input?.[key]))
+            .map(([key]) => [key, input[key]])
+    );
+
+export const getAppearance = async (req, res) => {
+    try {
+        const user = await User.findById(req.userId).select("appearance").lean();
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User not found" });
+        }
+        res.status(200).json({ success: true, appearance: cleanAppearance(user.appearance) });
+    } catch (error) {
+        console.log("error in getAppearance ", error);
+        res.status(500).json({ success: false, message: "Server error" });
+    }
+}
+
+export const updateAppearance = async (req, res) => {
+    try {
+        const patch = cleanAppearance(req.body);
+        if (Object.keys(patch).length === 0) {
+            return res.status(400).json({ success: false, message: "Nenhuma preferência válida enviada." });
+        }
+
+        // Grava só as chaves enviadas, sem apagar as demais.
+        const changes = Object.fromEntries(Object.entries(patch).map(([key, value]) => [`appearance.${key}`, value]));
+        const result = await User.updateOne({ _id: req.userId }, { $set: changes });
+        if (result.matchedCount === 0) {
+            return res.status(404).json({ success: false, message: "User not found" });
+        }
+        res.status(200).json({ success: true, appearance: patch });
+    } catch (error) {
+        console.log("error in updateAppearance ", error);
+        res.status(500).json({ success: false, message: "Server error" });
+    }
+}
+
 // Dados da conta para a página de perfil: nome, datas e um resumo de tudo que o usuário já estudou
 // (somando todos os perfis de estudo).
 export const getAccount = async (req, res) => {

@@ -88,7 +88,7 @@ export function LayoutForm() {
                     Aparência
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                    As mudanças valem na hora e ficam salvas neste navegador. No celular e em telas pequenas o menu continua na barra inferior.
+                    As mudanças valem na hora e ficam salvas na sua conta, em qualquer navegador ou aparelho. No celular e em telas pequenas o menu continua na barra inferior.
                 </p>
             </div>
 

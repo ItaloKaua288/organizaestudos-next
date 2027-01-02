@@ -1,3 +1,4 @@
+import { getAppearanceAction } from "@/actions/layout.actions";
 import { getProfilesAction } from "@/actions/profiles.actions";
 import { getTopicsAction } from "@/actions/topics.actions";
 import { ReviewLimitProvider, type ReviewLimitInfo } from "@/components/review-limit-provider";
@@ -8,7 +9,7 @@ import { fontVariables } from "@/lib/fonts";
 import { countDueReviews } from "@/lib/review-due";
 import { ContentShell } from "@/components/content-shell";
 import { NavPrefsProvider } from "@/components/nav-prefs-provider";
-import { readPrefs } from "@/lib/layout-preference";
+import { mergePrefs, PREF_COOKIES, readPrefs, type AppearancePrefs } from "@/lib/layout-preference";
 import { PROFILE_COOKIE } from "@/lib/profile-cookie";
 import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
@@ -49,9 +50,20 @@ export default async function RootLayout({
   // do servidor para um useState (ex.: ciclo de estudos) continuariam mostrando o perfil anterior.
   const cookieStore = await cookies();
   const profileKey = cookieStore.get(PROFILE_COOKIE)?.value ?? "default";
-  const prefs = readPrefs((name) => cookieStore.get(name)?.value);
+  const getCookie = (name: string) => cookieStore.get(name)?.value;
   const hasToken = Boolean(cookieStore.get("token")?.value);
-  const reviewInfo = hasToken ? await getReviewInfo() : { pending: 0, limit: { limit: null, load: {} } };
+  const [reviewInfo, account] = hasToken
+    ? await Promise.all([getReviewInfo(), getAppearanceAction()])
+    : [{ pending: 0, limit: { limit: null, load: {} } }, null];
+  const prefs = mergePrefs(account ?? {}, getCookie);
+
+  // Conta que nunca salvou nada: envia o que este navegador já tinha escolhido, para não se perder.
+  let toUpload: Partial<AppearancePrefs> | undefined;
+  if (account && Object.keys(account).length === 0) {
+    const local = readPrefs(getCookie);
+    const chosen = (Object.keys(PREF_COOKIES) as (keyof AppearancePrefs)[]).filter((key) => getCookie(PREF_COOKIES[key]) !== undefined);
+    if (chosen.length > 0) toUpload = Object.fromEntries(chosen.map((key) => [key, local[key]]));
+  }
 
   return (
     <html
@@ -76,7 +88,7 @@ export default async function RootLayout({
             }}
           />
           <div aria-hidden className="ambient" />
-          <NavPrefsProvider initial={prefs}>
+          <NavPrefsProvider initial={prefs} toUpload={toUpload}>
             <Navbar2 hasToken={hasToken} pendingReviews={reviewInfo.pending} />
             <ReviewLimitProvider value={reviewInfo.limit}>
               <ContentShell profileKey={profileKey}>{children}</ContentShell>

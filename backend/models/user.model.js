@@ -31,6 +31,14 @@ const userSchema = new mongoose.Schema({
         default: false
     },
     quickLinks: [{ name: String, url: String }],
+    // Aparência do site (perfil). Sem padrão: campo ausente = o usuário nunca salvou.
+    appearance: {
+        layout: { type: String, enum: ["top", "sidebar"] },
+        collapsed: Boolean,
+        side: { type: String, enum: ["left", "right"] },
+        density: { type: String, enum: ["comfortable", "compact"] },
+        width: { type: String, enum: ["narrow", "default", "wide"] },
+    },
     resetPasswordtoken: String,
     resetPasswordexpiresAt: Date,
     verificationToken: String,
