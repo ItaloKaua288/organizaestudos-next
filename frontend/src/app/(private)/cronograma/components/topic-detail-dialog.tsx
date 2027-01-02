@@ -18,6 +18,7 @@ import { formatRelativeTime } from "@/lib/relative-time";
 import { getDueReview, reviewDayNumber, todayDayNumberBR } from "@/lib/review-due";
 import { buildSchedule, formatDuration } from "@/lib/subject-schedule";
 import { describeFailure, toastError } from "@/lib/toast-feedback";
+import { sortTopicsHierarchically } from "@/lib/topic-tree";
 import { cn } from "@/lib/utils";
 import type { Topic } from "@/types/topic";
 import {
@@ -93,7 +94,8 @@ function SummaryBody({ subject, pendingTopicId, refreshKey }: { subject: NonNull
         return () => { cancelled = true; };
     }, [subject.id, refreshKey, version]);
 
-    const topics = [...(data?.subject.topics ?? [])].sort((a, b) => a.order - b.order);
+    // `order` é relativo aos irmãos: a ordenação precisa respeitar a hierarquia.
+    const topics = sortTopicsHierarchically(data?.subject.topics ?? []);
     const countable = topics.filter((topic) => !topic.isContainer);
     const done = countable.filter((topic) => topic.status === "CONCLUIDO").length;
     const percentDone = countable.length === 0 ? 0 : Math.round((done / countable.length) * 100);
