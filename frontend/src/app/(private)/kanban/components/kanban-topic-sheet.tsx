@@ -185,15 +185,15 @@ function TopicDetail({
 
             <footer className="flex shrink-0 flex-col gap-2 border-t px-5 py-4">
                 <div className="grid grid-cols-3 gap-2">
-                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setQuestionsOpen(true)}>
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0 max-sm:h-auto max-sm:flex-col max-sm:gap-0.5 max-sm:py-1.5 max-sm:text-xs" onClick={() => setQuestionsOpen(true)}>
                         <ClipboardCheck aria-hidden />
                         <span className="truncate">Questões</span>
                     </Button>
-                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setNoteOpen(true)}>
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0 max-sm:h-auto max-sm:flex-col max-sm:gap-0.5 max-sm:py-1.5 max-sm:text-xs" onClick={() => setNoteOpen(true)}>
                         <StickyNote aria-hidden />
                         <span className="truncate">Anotação</span>
                     </Button>
-                    <Button type="button" variant="secondary" size="sm" className="min-w-0" onClick={() => setFlashOpen(true)}>
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0 max-sm:h-auto max-sm:flex-col max-sm:gap-0.5 max-sm:py-1.5 max-sm:text-xs" onClick={() => setFlashOpen(true)}>
                         <Layers aria-hidden />
                         <span className="truncate">Flashcard</span>
                     </Button>

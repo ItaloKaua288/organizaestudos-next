@@ -36,6 +36,8 @@ import { formatMinutes, TodayReview } from "./cycle-utils";
 import { ReviewsDialog } from "./reviews-dialog";
 import { SessionMarker } from "./session-marker";
 import { TopicDetailDialog } from "./topic-detail-dialog";
+import { KanbanTopicSheet } from "@/app/(private)/kanban/components/kanban-topic-sheet";
+import { useTopicStatusChange } from "@/components/topic-sheet-trigger";
 import { useCycleReorder } from "./use-cycle-reorder";
 
 type CycleViewProps = {
@@ -68,6 +70,8 @@ export function CycleView({ initialCycle, subjects, pendingTopicsBySubject, topi
     const [isQuestionsOpen, setIsQuestionsOpen] = useState(false);
     const [isReviewsOpen, setIsReviewsOpen] = useState(false);
     const [detailSubject, setDetailSubject] = useState<CycleSession["subject"] | null>(null);
+    const [isTopicOpen, setIsTopicOpen] = useState(false);
+    const changeTopicStatus = useTopicStatusChange();
     // Trava síncrona: setState é assíncrono, então dois cliques rápidos passariam sem isto.
     const lockRef = useRef(false);
 
@@ -310,7 +314,7 @@ export function CycleView({ initialCycle, subjects, pendingTopicsBySubject, topi
                                 <button
                                     type="button"
                                     onClick={() => (isReviewSession ? openReviews() : setDetailSubject(current.subject))}
-                                    title={isReviewSession ? "Ver as revisões de hoje" : "Ver assunto a ser estudado"}
+                                    title={isReviewSession ? "Ver as revisões de hoje" : "Ver resumo da matéria"}
                                     className="flex max-w-full cursor-pointer items-center gap-2 rounded-lg text-left transition-colors hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
                                 >
                                     <SessionMarker session={current} size="lg" />
@@ -354,7 +358,7 @@ export function CycleView({ initialCycle, subjects, pendingTopicsBySubject, topi
                                 ) : (
                                     <button
                                         type="button"
-                                        onClick={() => setDetailSubject(current.subject)}
+                                        onClick={() => (currentTopic ? setIsTopicOpen(true) : setDetailSubject(current.subject))}
                                         className="flex w-full cursor-pointer items-center gap-2 rounded-xl bg-foreground/5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-foreground/8 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
                                     >
                                         <BookOpen className="h-4 w-4 shrink-0" style={{ color: current.subject.color }} />
@@ -569,8 +573,14 @@ export function CycleView({ initialCycle, subjects, pendingTopicsBySubject, topi
                 open={detailSubject !== null}
                 onOpenChange={(open) => { if (!open) setDetailSubject(null); }}
                 subject={detailSubject}
-                topic={detailSubject ? pendingTopicsBySubject[detailSubject.id] : undefined}
+                pendingTopicId={detailSubject ? pendingTopicsBySubject[detailSubject.id]?.id : undefined}
+                refreshKey={pendingTopicsBySubject}
             />
+
+            {/* "Assunto: …" da sessão atual abre direto o painel do assunto. */}
+            {currentTopic && (
+                <KanbanTopicSheet topic={currentTopic} open={isTopicOpen} onOpenChange={setIsTopicOpen} onMove={changeTopicStatus} manage />
+            )}
 
             <CycleEditor open={isEditorOpen} onOpenChange={setIsEditorOpen} cycle={cycle} subjects={subjects} onSaved={setCycle} />
 

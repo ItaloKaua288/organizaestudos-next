@@ -42,7 +42,7 @@ export async function getSubjectsAction(): Promise<Subject[]> {
     }
 }
 
-export async function getDetailSubjectAction(subject_id: string) {
+export async function getDetailSubjectAction(subject_id: string, options?: { fresh?: boolean }) {
     try {
         if (!subject_id) throw new Error("ID da matéria não fornecido.");
 
@@ -51,7 +51,7 @@ export async function getDetailSubjectAction(subject_id: string) {
 
         const res = await fetch(`${baseUrl}/subjects/${subject_id}`, {
             headers,
-            cache: "force-cache",
+            cache: options?.fresh ? "no-store" : "force-cache",
         })
 
         if (!res.ok) {

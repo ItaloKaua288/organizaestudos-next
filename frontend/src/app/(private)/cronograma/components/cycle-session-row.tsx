@@ -76,7 +76,7 @@ export function CycleSessionRow({ session, index, isCurrent, isBusy, onOpenDetai
                 type="button"
                 disabled={session.inactive}
                 onClick={() => (isReview ? onOpenReviews?.() : onOpenDetail(session.subject))}
-                title={isReview ? "Ver as revisões de hoje" : "Ver assunto a ser estudado"}
+                title={isReview ? "Ver as revisões de hoje" : "Ver resumo da matéria"}
                 className={cn(
                     "flex-1 truncate max-sm:min-w-0 max-sm:whitespace-normal max-sm:break-words rounded-md text-left font-medium transition-colors enabled:cursor-pointer enabled:hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
                     session.status === "CONCLUIDA" && "line-through text-muted-foreground"
